@@ -1,0 +1,249 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星期與週末效應 · 臺北市數位券稽核</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ html,body{background:#0b1020;color:#e5e9f0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",-apple-system,"Segoe UI",sans-serif}
+ .card{background:#151c2e;border:1px solid #243049;border-radius:14px}
+ .tile{background:#141b2c;border:1px solid #283450;border-radius:12px}
+ ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#33415e;border-radius:8px}::-webkit-scrollbar-track{background:#0f1626}
+ table.dt th{position:sticky;top:0;background:#1b2438;cursor:pointer;user-select:none;z-index:1}
+ table.dt th:hover{background:#243152}
+ table.dt tbody tr:nth-child(even){background:#121a2b}
+ table.dt tbody tr:hover{background:#1d2740}
+ .tab.active{background:#2563eb;color:#fff}
+ .badge{background:#1e293b;border:1px solid #334155}
+</style></head>
+<body class="min-h-screen">
+<script>
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+</script>
+
+
+<header class="px-5 pt-6 pb-4 border-b border-[#243049] bg-[#0d1424]">
+ <div class="max-w-7xl mx-auto">
+  <div class="flex flex-wrap items-center gap-3 justify-between">
+   <div>
+    <a href="index.html" class="text-sky-400 hover:text-sky-300 text-sm">← 回首頁</a>
+    <h1 class="text-2xl md:text-3xl font-bold mt-1">星期與週末效應</h1>
+    <p class="text-slate-400 mt-1 text-sm">哪幾天民眾最常領券？檢視一週七天的領券節律，量化週末相對平日的爆量效應。</p>
+   </div>
+   <div class="text-right text-xs space-y-1">
+    <div class="inline-block badge rounded-lg px-3 py-1 text-amber-300 font-semibold">🗓 資料更新時間：2026-06-05 11:08</div>
+    <div class="text-slate-400">資料筆數：<span class="text-slate-200 font-semibold">277</span> 筆（2025-09-01 ~ 2026-06-04）</div>
+    <div class="text-slate-500">資料來源：online-source.xlsx</div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 pb-4">
+ <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5"><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">週末日均領券</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">17,847</div><div class="text-[11px] text-slate-500 mt-0.5">80 天（六/日）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">平日日均領券</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">16,801</div><div class="text-[11px] text-slate-500 mt-0.5">197 天（一~五）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">週末/平日倍率</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">1.06×</div><div class="text-[11px] text-slate-500 mt-0.5">週末相對平日</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最高領券星期</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">星期五</div><div class="text-[11px] text-slate-500 mt-0.5">日均 24,337</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最低領券星期</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">星期三</div><div class="text-[11px] text-slate-500 mt-0.5">日均 14,151</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">週末平均領券率</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">10.02%</div><div class="text-[11px] text-slate-500 mt-0.5">六/日合併</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">平日平均領券率</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">9.48%</div><div class="text-[11px] text-slate-500 mt-0.5">一~五合併</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">星期六日均</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">24,337</div><div class="text-[11px] text-slate-500 mt-0.5">全週最高</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">星期四日均</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">14,151</div><div class="text-[11px] text-slate-500 mt-0.5">常為週中低點</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">星期類別數</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">7</div><div class="text-[11px] text-slate-500 mt-0.5">含週幾完整分布</div></div></section>
+ <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各星期日均 vs 中位領券人次</h3>
+      <div style="height:300px"><canvas id="c_wkbar"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各星期領券人次區間（最低~日均~最高）</h3>
+      <div style="height:300px"><canvas id="c_wkrange"></canvas></div></div>
+ </section>
+ <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各星期平均領券率（%）</h3>
+      <div style="height:260px"><canvas id="c_wkpct"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">週末 vs 平日 累計領券佔比</h3>
+      <div style="height:260px"><canvas id="c_wedonut"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各星期累計領券人次</h3>
+      <div style="height:260px"><canvas id="c_wesum"></canvas></div></div>
+ </section>
+ 
+<section class="card p-4 mt-6" id="t_wk">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">星期彙總表（7 筆）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ 
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "wn", "label": "星期", "num": false, "cls": "font-semibold"}, {"key": "days", "label": "天數", "num": true, "fmt": "num"}, {"key": "red_avg", "label": "日均領券", "num": true, "fmt": "num", "cls": "text-sky-300"}, {"key": "red_med", "label": "中位領券", "num": true, "fmt": "num"}, {"key": "red_max", "label": "最高", "num": true, "fmt": "num", "cls": "text-emerald-300"}, {"key": "red_min", "label": "最低", "num": true, "fmt": "num", "cls": "text-rose-300"}, {"key": "pct_avg", "label": "平均領券率", "num": true, "fmt": "pct"}, {"key": "red_sum", "label": "累計領券", "num": true, "fmt": "num"}];
+   const data=[{"wn": "星期日", "w": 1, "days": 40, "red_avg": 15247, "red_med": 14624, "red_max": 30194, "red_min": 5362, "pct_avg": 0.085885, "red_sum": 609899}, {"wn": "星期一", "w": 2, "days": 39, "red_avg": 15639, "red_med": 15524, "red_max": 43696, "red_min": 5484, "pct_avg": 0.088262, "red_sum": 609914}, {"wn": "星期二", "w": 3, "days": 40, "red_avg": 14415, "red_med": 14172, "red_max": 36539, "red_min": 6953, "pct_avg": 0.081177, "red_sum": 576601}, {"wn": "星期三", "w": 4, "days": 40, "red_avg": 14151, "red_med": 13771, "red_max": 36201, "red_min": 9965, "pct_avg": 0.079754, "red_sum": 566029}, {"wn": "星期四", "w": 5, "days": 39, "red_avg": 15595, "red_med": 15185, "red_max": 35516, "red_min": 11530, "pct_avg": 0.087958, "red_sum": 608217}, {"wn": "星期五", "w": 6, "days": 39, "red_avg": 24337, "red_med": 25661, "red_max": 37701, "red_min": 12104, "pct_avg": 0.13754, "red_sum": 949131}, {"wn": "星期六", "w": 7, "days": 40, "red_avg": 20447, "red_med": 16588, "red_max": 35370, "red_min": 6174, "pct_avg": 0.114517, "red_sum": 817899}];
+   const tabFn=null;
+   makeTable({id:'t_wk',cols:cols,data:data,csv:'weekday_summary.csv',defaultSort:2,defaultDir:'desc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ 
+<section class="card p-4 mt-6" id="t_wkd">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">每日明細（依星期，全 277 筆）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     <div class="ttabs flex flex-wrap gap-1.5 text-xs"><button class="tab active rounded-md px-3 py-1" data-tab="all">全部</button><button class="tab badge rounded-md px-3 py-1" data-tab="weekend">僅週末</button><button class="tab badge rounded-md px-3 py-1" data-tab="weekday">僅平日</button></div>
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ 
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "ds", "label": "日期", "num": false}, {"key": "wn", "label": "星期", "num": false}, {"key": "we", "label": "類型", "num": false}, {"key": "red", "label": "領券人次", "num": true, "fmt": "num", "cls": "text-sky-300"}, {"key": "pct", "label": "領券率", "num": true, "fmt": "pct"}];
+   const data=[{"ds": "2025-09-01", "wn": "星期六", "we": "週末", "red": 9671.0, "pct": 0.061154}, {"ds": "2025-09-02", "wn": "星期日", "we": "週末", "red": 9901.0, "pct": 0.062022}, {"ds": "2025-09-03", "wn": "星期一", "we": "平日", "red": 14084.0, "pct": 0.08755}, {"ds": "2025-09-04", "wn": "星期二", "we": "平日", "red": 12335.0, "pct": 0.076269}, {"ds": "2025-09-05", "wn": "星期三", "we": "平日", "red": 14156.0, "pct": 0.086826}, {"ds": "2025-09-06", "wn": "星期四", "we": "平日", "red": 14898.0, "pct": 0.090654}, {"ds": "2025-09-07", "wn": "星期五", "we": "平日", "red": 25661.0, "pct": 0.156138}, {"ds": "2025-09-08", "wn": "星期六", "we": "週末", "red": 15626.0, "pct": 0.093473}, {"ds": "2025-09-09", "wn": "星期日", "we": "週末", "red": 13320.0, "pct": 0.078988}, {"ds": "2025-09-10", "wn": "星期一", "we": "平日", "red": 14950.0, "pct": 0.087886}, {"ds": "2025-09-11", "wn": "星期二", "we": "平日", "red": 13636.0, "pct": 0.080162}, {"ds": "2025-09-12", "wn": "星期三", "we": "平日", "red": 14564.0, "pct": 0.084987}, {"ds": "2025-09-13", "wn": "星期四", "we": "平日", "red": 17647.0, "pct": 0.102385}, {"ds": "2025-09-14", "wn": "星期五", "we": "平日", "red": 30218.0, "pct": 0.176038}, {"ds": "2025-09-15", "wn": "星期六", "we": "週末", "red": 17398.0, "pct": 0.10121}, {"ds": "2025-09-16", "wn": "星期日", "we": "週末", "red": 15728.0, "pct": 0.091394}, {"ds": "2025-09-17", "wn": "星期一", "we": "平日", "red": 16084.0, "pct": 0.093321}, {"ds": "2025-09-18", "wn": "星期二", "we": "平日", "red": 14730.0, "pct": 0.08526}, {"ds": "2025-09-19", "wn": "星期三", "we": "平日", "red": 15693.0, "pct": 0.090743}, {"ds": "2025-09-20", "wn": "星期四", "we": "平日", "red": 17687.0, "pct": 0.10227}, {"ds": "2025-09-21", "wn": "星期五", "we": "平日", "red": 28268.0, "pct": 0.163515}, {"ds": "2025-09-22", "wn": "星期六", "we": "週末", "red": 27158.0, "pct": 0.156972}, {"ds": "2025-09-23", "wn": "星期日", "we": "週末", "red": 30194.0, "pct": 0.174377}, {"ds": "2025-09-24", "wn": "星期一", "we": "平日", "red": 43696.0, "pct": 0.252051}, {"ds": "2025-09-25", "wn": "星期二", "we": "平日", "red": 36539.0, "pct": 0.210597}, {"ds": "2025-09-26", "wn": "星期三", "we": "平日", "red": 36201.0, "pct": 0.208518}, {"ds": "2025-09-27", "wn": "星期四", "we": "平日", "red": 35516.0, "pct": 0.204571}, {"ds": "2025-09-28", "wn": "星期五", "we": "平日", "red": 37701.0, "pct": 0.217192}, {"ds": "2025-09-29", "wn": "星期六", "we": "週末", "red": 9914.0, "pct": 0.057114}, {"ds": "2025-09-30", "wn": "星期日", "we": "週末", "red": 19470.0, "pct": 0.112089}, {"ds": "2025-10-01", "wn": "星期一", "we": "平日", "red": 18613.0, "pct": 0.107108}, {"ds": "2025-10-02", "wn": "星期二", "we": "平日", "red": 17072.0, "pct": 0.098194}, {"ds": "2025-10-03", "wn": "星期三", "we": "平日", "red": 17303.0, "pct": 0.099454}, {"ds": "2025-10-04", "wn": "星期四", "we": "平日", "red": 16139.0, "pct": 0.092764}, {"ds": "2025-10-05", "wn": "星期五", "we": "平日", "red": 20662.0, "pct": 0.118773}, {"ds": "2025-10-06", "wn": "星期六", "we": "週末", "red": 11236.0, "pct": 0.064589}, {"ds": "2025-10-07", "wn": "星期日", "we": "週末", "red": 21427.0, "pct": 0.12311}, {"ds": "2025-10-08", "wn": "星期一", "we": "平日", "red": 20222.0, "pct": 0.115941}, {"ds": "2025-10-09", "wn": "星期二", "we": "平日", "red": 17369.0, "pct": 0.099548}, {"ds": "2025-10-10", "wn": "星期三", "we": "平日", "red": 13710.0, "pct": 0.078576}, {"ds": "2025-10-11", "wn": "星期四", "we": "平日", "red": 14476.0, "pct": 0.082977}, {"ds": "2025-10-12", "wn": "星期五", "we": "平日", "red": 24841.0, "pct": 0.14239}, {"ds": "2025-10-13", "wn": "星期六", "we": "週末", "red": 19518.0, "pct": 0.111825}, {"ds": "2025-10-14", "wn": "星期日", "we": "週末", "red": 17223.0, "pct": 0.098656}, {"ds": "2025-10-15", "wn": "星期一", "we": "平日", "red": 17340.0, "pct": 0.099301}, {"ds": "2025-10-16", "wn": "星期二", "we": "平日", "red": 14343.0, "pct": 0.082119}, {"ds": "2025-10-17", "wn": "星期三", "we": "平日", "red": 14052.0, "pct": 0.080424}, {"ds": "2025-10-18", "wn": "星期四", "we": "平日", "red": 16255.0, "pct": 0.093032}, {"ds": "2025-10-19", "wn": "星期五", "we": "平日", "red": 25624.0, "pct": 0.146673}, {"ds": "2025-10-20", "wn": "星期六", "we": "週末", "red": 12630.0, "pct": 0.072274}, {"ds": "2025-10-21", "wn": "星期日", "we": "週末", "red": 11944.0, "pct": 0.068337}, {"ds": "2025-10-22", "wn": "星期一", "we": "平日", "red": 16250.0, "pct": 0.092937}, {"ds": "2025-10-23", "wn": "星期二", "we": "平日", "red": 16037.0, "pct": 0.091701}, {"ds": "2025-10-24", "wn": "星期三", "we": "平日", "red": 14934.0, "pct": 0.085394}, {"ds": "2025-10-25", "wn": "星期四", "we": "平日", "red": 16462.0, "pct": 0.094132}, {"ds": "2025-10-26", "wn": "星期五", "we": "平日", "red": 29519.0, "pct": 0.168813}, {"ds": "2025-10-27", "wn": "星期六", "we": "週末", "red": 16841.0, "pct": 0.096281}, {"ds": "2025-10-28", "wn": "星期日", "we": "週末", "red": 14344.0, "pct": 0.081981}, {"ds": "2025-10-29", "wn": "星期一", "we": "平日", "red": 17296.0, "pct": 0.098826}, {"ds": "2025-10-30", "wn": "星期二", "we": "平日", "red": 14648.0, "pct": 0.083678}, {"ds": "2025-10-31", "wn": "星期三", "we": "平日", "red": 13970.0, "pct": 0.079783}, {"ds": "2025-11-01", "wn": "星期四", "we": "平日", "red": 16664.0, "pct": 0.095169}, {"ds": "2025-11-02", "wn": "星期五", "we": "平日", "red": 29271.0, "pct": 0.16718}, {"ds": "2025-11-03", "wn": "星期六", "we": "週末", "red": 15384.0, "pct": 0.087858}, {"ds": "2025-11-04", "wn": "星期日", "we": "週末", "red": 14895.0, "pct": 0.085059}, {"ds": "2025-11-05", "wn": "星期一", "we": "平日", "red": 16433.0, "pct": 0.093804}, {"ds": "2025-11-06", "wn": "星期二", "we": "平日", "red": 14904.0, "pct": 0.085068}, {"ds": "2025-11-07", "wn": "星期三", "we": "平日", "red": 14805.0, "pct": 0.08449}, {"ds": "2025-11-08", "wn": "星期四", "we": "平日", "red": 16957.0, "pct": 0.096762}, {"ds": "2025-11-09", "wn": "星期五", "we": "平日", "red": 28886.0, "pct": 0.16471}, {"ds": "2025-11-10", "wn": "星期六", "we": "週末", "red": 13920.0, "pct": 0.079353}, {"ds": "2025-11-11", "wn": "星期日", "we": "週末", "red": 13346.0, "pct": 0.076065}, {"ds": "2025-11-12", "wn": "星期一", "we": "平日", "red": 17897.0, "pct": 0.101984}, {"ds": "2025-11-13", "wn": "星期二", "we": "平日", "red": 11926.0, "pct": 0.067946}, {"ds": "2025-11-14", "wn": "星期三", "we": "平日", "red": 16529.0, "pct": 0.094152}, {"ds": "2025-11-15", "wn": "星期四", "we": "平日", "red": 17498.0, "pct": 0.099671}, {"ds": "2025-11-16", "wn": "星期五", "we": "平日", "red": 30402.0, "pct": 0.173194}, {"ds": "2025-11-17", "wn": "星期六", "we": "週末", "red": 14201.0, "pct": 0.080878}, {"ds": "2025-11-18", "wn": "星期日", "we": "週末", "red": 14367.0, "pct": 0.081804}, {"ds": "2025-11-19", "wn": "星期一", "we": "平日", "red": 16420.0, "pct": 0.093476}, {"ds": "2025-11-20", "wn": "星期二", "we": "平日", "red": 14105.0, "pct": 0.080283}, {"ds": "2025-11-21", "wn": "星期三", "we": "平日", "red": 14801.0, "pct": 0.084239}, {"ds": "2025-11-22", "wn": "星期四", "we": "平日", "red": 16469.0, "pct": 0.093727}, {"ds": "2025-11-23", "wn": "星期五", "we": "平日", "red": 30126.0, "pct": 0.171459}, {"ds": "2025-11-24", "wn": "星期六", "we": "週末", "red": 16769.0, "pct": 0.09541}, {"ds": "2025-11-25", "wn": "星期日", "we": "週末", "red": 13816.0, "pct": 0.078599}, {"ds": "2025-11-26", "wn": "星期一", "we": "平日", "red": 16134.0, "pct": 0.091766}, {"ds": "2025-11-27", "wn": "星期二", "we": "平日", "red": 13604.0, "pct": 0.077368}, {"ds": "2025-11-28", "wn": "星期三", "we": "平日", "red": 14038.0, "pct": 0.079827}, {"ds": "2025-11-29", "wn": "星期四", "we": "平日", "red": 16135.0, "pct": 0.091739}, {"ds": "2025-11-30", "wn": "星期五", "we": "平日", "red": 29528.0, "pct": 0.167906}, {"ds": "2025-12-01", "wn": "星期六", "we": "週末", "red": 16116.0, "pct": 0.091621}, {"ds": "2025-12-02", "wn": "星期日", "we": "週末", "red": 15823.0, "pct": 0.089944}, {"ds": "2025-12-03", "wn": "星期一", "we": "平日", "red": 14821.0, "pct": 0.084237}, {"ds": "2025-12-04", "wn": "星期二", "we": "平日", "red": 13418.0, "pct": 0.076251}, {"ds": "2025-12-05", "wn": "星期三", "we": "平日", "red": 13760.0, "pct": 0.078167}, {"ds": "2025-12-06", "wn": "星期四", "we": "平日", "red": 16035.0, "pct": 0.091091}, {"ds": "2025-12-07", "wn": "星期五", "we": "平日", "red": 29866.0, "pct": 0.16968}, {"ds": "2025-12-08", "wn": "星期六", "we": "週末", "red": 14716.0, "pct": 0.083588}, {"ds": "2025-12-09", "wn": "星期日", "we": "週末", "red": 14693.0, "pct": 0.083448}, {"ds": "2025-12-10", "wn": "星期一", "we": "平日", "red": 16596.0, "pct": 0.094238}, {"ds": "2025-12-11", "wn": "星期二", "we": "平日", "red": 13653.0, "pct": 0.077514}, {"ds": "2025-12-12", "wn": "星期三", "we": "平日", "red": 12643.0, "pct": 0.071754}, {"ds": "2025-12-13", "wn": "星期四", "we": "平日", "red": 15926.0, "pct": 0.090363}, {"ds": "2025-12-14", "wn": "星期五", "we": "平日", "red": 30793.0, "pct": 0.174738}, {"ds": "2025-12-15", "wn": "星期六", "we": "週末", "red": 16408.0, "pct": 0.093085}, {"ds": "2025-12-16", "wn": "星期日", "we": "週末", "red": 15034.0, "pct": 0.085272}, {"ds": "2025-12-17", "wn": "星期一", "we": "平日", "red": 15543.0, "pct": 0.088145}, {"ds": "2025-12-18", "wn": "星期二", "we": "平日", "red": 13119.0, "pct": 0.07439}, {"ds": "2025-12-19", "wn": "星期三", "we": "平日", "red": 12799.0, "pct": 0.072576}, {"ds": "2025-12-20", "wn": "星期四", "we": "平日", "red": 16068.0, "pct": 0.091099}, {"ds": "2025-12-21", "wn": "星期五", "we": "平日", "red": 28889.0, "pct": 0.163796}, {"ds": "2025-12-22", "wn": "星期六", "we": "週末", "red": 16226.0, "pct": 0.09197}, {"ds": "2025-12-23", "wn": "星期日", "we": "週末", "red": 14589.0, "pct": 0.082674}, {"ds": "2025-12-24", "wn": "星期一", "we": "平日", "red": 13841.0, "pct": 0.078417}, {"ds": "2025-12-25", "wn": "星期二", "we": "平日", "red": 10571.0, "pct": 0.05989}, {"ds": "2025-12-26", "wn": "星期三", "we": "平日", "red": 12723.0, "pct": 0.072069}, {"ds": "2025-12-27", "wn": "星期四", "we": "平日", "red": 15185.0, "pct": 0.086015}, {"ds": "2025-12-28", "wn": "星期五", "we": "平日", "red": 30350.0, "pct": 0.171941}, {"ds": "2025-12-29", "wn": "星期六", "we": "週末", "red": 17092.0, "pct": 0.096803}, {"ds": "2025-12-30", "wn": "星期日", "we": "週末", "red": 14564.0, "pct": 0.082461}, {"ds": "2025-12-31", "wn": "星期一", "we": "平日", "red": 11306.0, "pct": 0.063994}, {"ds": "2026-01-01", "wn": "星期二", "we": "平日", "red": 10924.0, "pct": 0.061832}, {"ds": "2026-01-02", "wn": "星期三", "we": "平日", "red": 14745.0, "pct": 0.083439}, {"ds": "2026-01-03", "wn": "星期四", "we": "平日", "red": 15803.0, "pct": 0.089426}, {"ds": "2026-01-04", "wn": "星期五", "we": "平日", "red": 30357.0, "pct": 0.1718}, {"ds": "2026-01-05", "wn": "星期六", "we": "週末", "red": 16027.0, "pct": 0.09068}, {"ds": "2026-01-06", "wn": "星期日", "we": "週末", "red": 12321.0, "pct": 0.069704}, {"ds": "2026-01-07", "wn": "星期二", "we": "平日", "red": 12163.0, "pct": 0.068787}, {"ds": "2026-01-07", "wn": "星期一", "we": "平日", "red": 14102.0, "pct": 0.079767}, {"ds": "2026-01-09", "wn": "星期三", "we": "平日", "red": 13484.0, "pct": 0.076242}, {"ds": "2026-01-10", "wn": "星期四", "we": "平日", "red": 17370.0, "pct": 0.098212}, {"ds": "2026-01-11", "wn": "星期五", "we": "平日", "red": 31186.0, "pct": 0.176453}, {"ds": "2026-01-12", "wn": "星期六", "we": "週末", "red": 15644.0, "pct": 0.088399}, {"ds": "2026-01-13", "wn": "星期日", "we": "週末", "red": 14134.0, "pct": 0.079851}, {"ds": "2026-01-14", "wn": "星期一", "we": "平日", "red": 14620.0, "pct": 0.082579}, {"ds": "2026-01-15", "wn": "星期二", "we": "平日", "red": 12750.0, "pct": 0.072003}, {"ds": "2026-01-16", "wn": "星期三", "we": "平日", "red": 13029.0, "pct": 0.073563}, {"ds": "2026-01-17", "wn": "星期四", "we": "平日", "red": 16265.0, "pct": 0.091833}, {"ds": "2026-01-18", "wn": "星期五", "we": "平日", "red": 30365.0, "pct": 0.171466}, {"ds": "2026-01-19", "wn": "星期六", "we": "週末", "red": 14396.0, "pct": 0.081267}, {"ds": "2026-01-20", "wn": "星期日", "we": "週末", "red": 13023.0, "pct": 0.073498}, {"ds": "2026-01-21", "wn": "星期一", "we": "平日", "red": 13428.0, "pct": 0.07573}, {"ds": "2026-01-22", "wn": "星期二", "we": "平日", "red": 10562.0, "pct": 0.059554}, {"ds": "2026-01-23", "wn": "星期三", "we": "平日", "red": 14232.0, "pct": 0.080217}, {"ds": "2026-01-24", "wn": "星期四", "we": "平日", "red": 15867.0, "pct": 0.089432}, {"ds": "2026-01-25", "wn": "星期五", "we": "平日", "red": 28901.0, "pct": 0.162935}, {"ds": "2026-01-26", "wn": "星期六", "we": "週末", "red": 11398.0, "pct": 0.064239}, {"ds": "2026-01-27", "wn": "星期日", "we": "週末", "red": 8981.0, "pct": 0.050602}, {"ds": "2026-01-28", "wn": "星期一", "we": "平日", "red": 11646.0, "pct": 0.065602}, {"ds": "2026-01-29", "wn": "星期二", "we": "平日", "red": 11585.0, "pct": 0.065247}, {"ds": "2026-01-30", "wn": "星期三", "we": "平日", "red": 12098.0, "pct": 0.068114}, {"ds": "2026-01-31", "wn": "星期四", "we": "平日", "red": 14119.0, "pct": 0.079493}, {"ds": "2026-02-01", "wn": "星期五", "we": "平日", "red": 26121.0, "pct": 0.147266}, {"ds": "2026-02-02", "wn": "星期六", "we": "週末", "red": 12197.0, "pct": 0.068653}, {"ds": "2026-02-03", "wn": "星期日", "we": "週末", "red": 11697.0, "pct": 0.065781}, {"ds": "2026-02-04", "wn": "星期一", "we": "平日", "red": 12163.0, "pct": 0.068363}, {"ds": "2026-02-05", "wn": "星期二", "we": "平日", "red": 11575.0, "pct": 0.065015}, {"ds": "2026-02-06", "wn": "星期三", "we": "平日", "red": 11588.0, "pct": 0.065031}, {"ds": "2026-02-07", "wn": "星期四", "we": "平日", "red": 14468.0, "pct": 0.081192}, {"ds": "2026-02-07", "wn": "星期五", "we": "平日", "red": 25070.0, "pct": 0.140724}, {"ds": "2026-02-09", "wn": "星期六", "we": "週末", "red": 13007.0, "pct": 0.072962}, {"ds": "2026-02-10", "wn": "星期日", "we": "週末", "red": 12740.0, "pct": 0.071426}, {"ds": "2026-02-11", "wn": "星期一", "we": "平日", "red": 11782.0, "pct": 0.066032}, {"ds": "2026-02-12", "wn": "星期二", "we": "平日", "red": 11253.0, "pct": 0.063134}, {"ds": "2026-02-13", "wn": "星期三", "we": "平日", "red": 11332.0, "pct": 0.063325}, {"ds": "2026-02-14", "wn": "星期四", "we": "平日", "red": 13749.0, "pct": 0.076832}, {"ds": "2026-02-15", "wn": "星期五", "we": "平日", "red": 17891.0, "pct": 0.099978}, {"ds": "2026-02-16", "wn": "星期六", "we": "週末", "red": 6174.0, "pct": 0.034501}, {"ds": "2026-02-17", "wn": "星期日", "we": "週末", "red": 5362.0, "pct": 0.029964}, {"ds": "2026-02-18", "wn": "星期一", "we": "平日", "red": 5484.0, "pct": 0.030645}, {"ds": "2026-02-19", "wn": "星期二", "we": "平日", "red": 6953.0, "pct": 0.038854}, {"ds": "2026-02-20", "wn": "星期三", "we": "平日", "red": 9965.0, "pct": 0.055686}, {"ds": "2026-02-21", "wn": "星期四", "we": "平日", "red": 16513.0, "pct": 0.092277}, {"ds": "2026-02-22", "wn": "星期五", "we": "平日", "red": 34929.0, "pct": 0.195263}, {"ds": "2026-02-23", "wn": "星期六", "we": "週末", "red": 15816.0, "pct": 0.088322}, {"ds": "2026-02-24", "wn": "星期日", "we": "週末", "red": 13896.0, "pct": 0.077525}, {"ds": "2026-02-25", "wn": "星期二", "we": "平日", "red": 14240.0, "pct": 0.079359}, {"ds": "2026-02-26", "wn": "星期三", "we": "平日", "red": 14135.0, "pct": 0.078688}, {"ds": "2026-02-27", "wn": "星期四", "we": "平日", "red": 13510.0, "pct": 0.075206}, {"ds": "2026-02-28", "wn": "星期五", "we": "平日", "red": 14853.0, "pct": 0.082682}, {"ds": "2026-03-01", "wn": "星期六", "we": "週末", "red": 28000.0, "pct": 0.155853}, {"ds": "2026-03-02", "wn": "星期日", "we": "週末", "red": 17822.0, "pct": 0.099352}, {"ds": "2026-03-03", "wn": "星期一", "we": "平日", "red": 12576.0, "pct": 0.069862}, {"ds": "2026-03-04", "wn": "星期二", "we": "平日", "red": 12974.0, "pct": 0.07202}, {"ds": "2026-03-05", "wn": "星期三", "we": "平日", "red": 12489.0, "pct": 0.069297}, {"ds": "2026-03-06", "wn": "星期四", "we": "平日", "red": 12155.0, "pct": 0.067283}, {"ds": "2026-03-07", "wn": "星期五", "we": "平日", "red": 17029.0, "pct": 0.094263}, {"ds": "2026-03-08", "wn": "星期六", "we": "週末", "red": 32562.0, "pct": 0.180411}, {"ds": "2026-03-09", "wn": "星期日", "we": "週末", "red": 11136.498, "pct": 0.06167}, {"ds": "2026-03-10", "wn": "星期一", "we": "平日", "red": 13885.0, "pct": 0.07686}, {"ds": "2026-03-11", "wn": "星期二", "we": "平日", "red": 15938.0, "pct": 0.088168}, {"ds": "2026-03-12", "wn": "星期三", "we": "平日", "red": 13225.0, "pct": 0.07313}, {"ds": "2026-03-13", "wn": "星期四", "we": "平日", "red": 13249.0, "pct": 0.073263}, {"ds": "2026-03-14", "wn": "星期五", "we": "平日", "red": 17023.0, "pct": 0.094132}, {"ds": "2026-03-15", "wn": "星期六", "we": "週末", "red": 31603.0, "pct": 0.174905}, {"ds": "2026-03-16", "wn": "星期日", "we": "週末", "red": 18057.0, "pct": 0.099835}, {"ds": "2026-03-17", "wn": "星期一", "we": "平日", "red": 15287.0, "pct": 0.084511}, {"ds": "2026-03-18", "wn": "星期二", "we": "平日", "red": 15589.0, "pct": 0.086147}, {"ds": "2026-03-19", "wn": "星期三", "we": "平日", "red": 12685.0, "pct": 0.070055}, {"ds": "2026-03-20", "wn": "星期四", "we": "平日", "red": 13070.0, "pct": 0.072134}, {"ds": "2026-03-21", "wn": "星期五", "we": "平日", "red": 17081.0, "pct": 0.094271}, {"ds": "2026-03-22", "wn": "星期六", "we": "週末", "red": 31198.0, "pct": 0.172211}, {"ds": "2026-03-23", "wn": "星期日", "we": "週末", "red": 18107.0, "pct": 0.099911}, {"ds": "2026-03-24", "wn": "星期一", "we": "平日", "red": 15524.0, "pct": 0.08563}, {"ds": "2026-03-25", "wn": "星期二", "we": "平日", "red": 15195.0, "pct": 0.08379}, {"ds": "2026-03-26", "wn": "星期三", "we": "平日", "red": 12444.0, "pct": 0.068603}, {"ds": "2026-03-27", "wn": "星期四", "we": "平日", "red": 13016.0, "pct": 0.07174}, {"ds": "2026-03-28", "wn": "星期五", "we": "平日", "red": 17646.0, "pct": 0.097259}, {"ds": "2026-03-29", "wn": "星期六", "we": "週末", "red": 31843.0, "pct": 0.175562}, {"ds": "2026-03-30", "wn": "星期日", "we": "週末", "red": 18679.0, "pct": 0.102931}, {"ds": "2026-03-31", "wn": "星期一", "we": "平日", "red": 16232.0, "pct": 0.089421}, {"ds": "2026-04-01", "wn": "星期二", "we": "平日", "red": 16350.0, "pct": 0.090033}, {"ds": "2026-04-02", "wn": "星期三", "we": "平日", "red": 15674.0, "pct": 0.086274}, {"ds": "2026-04-03", "wn": "星期四", "we": "平日", "red": 13285.0, "pct": 0.073125}, {"ds": "2026-04-04", "wn": "星期五", "we": "平日", "red": 12104.0, "pct": 0.066623}, {"ds": "2026-04-05", "wn": "星期六", "we": "週末", "red": 23614.0, "pct": 0.12999}, {"ds": "2026-04-06", "wn": "星期日", "we": "週末", "red": 12840.0, "pct": 0.070681}, {"ds": "2026-04-07", "wn": "星期一", "we": "平日", "red": 15975.0, "pct": 0.087899}, {"ds": "2026-04-08", "wn": "星期二", "we": "平日", "red": 17211.0, "pct": 0.094677}, {"ds": "2026-04-09", "wn": "星期三", "we": "平日", "red": 15501.0, "pct": 0.085245}, {"ds": "2026-04-10", "wn": "星期四", "we": "平日", "red": 14660.0, "pct": 0.080601}, {"ds": "2026-04-11", "wn": "星期五", "we": "平日", "red": 17612.0, "pct": 0.096831}, {"ds": "2026-04-12", "wn": "星期六", "we": "週末", "red": 30179.0, "pct": 0.165941}, {"ds": "2026-04-13", "wn": "星期日", "we": "週末", "red": 18152.0, "pct": 0.099774}, {"ds": "2026-04-14", "wn": "星期一", "we": "平日", "red": 14770.0, "pct": 0.08107}, {"ds": "2026-04-15", "wn": "星期二", "we": "平日", "red": 13092.0, "pct": 0.071842}, {"ds": "2026-04-16", "wn": "星期三", "we": "平日", "red": 12955.0, "pct": 0.071073}, {"ds": "2026-04-17", "wn": "星期四", "we": "平日", "red": 14840.0, "pct": 0.081388}, {"ds": "2026-04-18", "wn": "星期五", "we": "平日", "red": 18008.0, "pct": 0.098762}, {"ds": "2026-04-19", "wn": "星期六", "we": "週末", "red": 30499.0, "pct": 0.167284}, {"ds": "2026-04-20", "wn": "星期日", "we": "週末", "red": 18702.0, "pct": 0.102559}, {"ds": "2026-04-21", "wn": "星期一", "we": "平日", "red": 16160.0, "pct": 0.088597}, {"ds": "2026-04-22", "wn": "星期二", "we": "平日", "red": 16282.0, "pct": 0.089246}, {"ds": "2026-04-23", "wn": "星期三", "we": "平日", "red": 10153.0, "pct": 0.055635}, {"ds": "2026-04-24", "wn": "星期四", "we": "平日", "red": 11530.0, "pct": 0.063168}, {"ds": "2026-04-25", "wn": "星期五", "we": "平日", "red": 18292.0, "pct": 0.100214}, {"ds": "2026-04-26", "wn": "星期六", "we": "週末", "red": 35370.0, "pct": 0.193564}, {"ds": "2026-04-27", "wn": "星期日", "we": "週末", "red": 19010.0, "pct": 0.104134}, {"ds": "2026-04-28", "wn": "星期一", "we": "平日", "red": 15834.0, "pct": 0.086719}, {"ds": "2026-04-29", "wn": "星期二", "we": "平日", "red": 14548.0, "pct": 0.079666}, {"ds": "2026-04-30", "wn": "星期三", "we": "平日", "red": 12853.0, "pct": 0.070378}, {"ds": "2026-05-01", "wn": "星期四", "we": "平日", "red": 14043.0, "pct": 0.076894}, {"ds": "2026-05-02", "wn": "星期五", "we": "平日", "red": 15126.0, "pct": 0.082824}, {"ds": "2026-05-03", "wn": "星期六", "we": "週末", "red": 30031.0, "pct": 0.16445}, {"ds": "2026-05-04", "wn": "星期日", "we": "週末", "red": 14659.0, "pct": 0.080266}, {"ds": "2026-05-05", "wn": "星期一", "we": "平日", "red": 11489.0, "pct": 0.062905}, {"ds": "2026-05-06", "wn": "星期二", "we": "平日", "red": 18690.0, "pct": 0.102308}, {"ds": "2026-05-07", "wn": "星期三", "we": "平日", "red": 14105.0, "pct": 0.077163}, {"ds": "2026-05-08", "wn": "星期四", "we": "平日", "red": 13340.0, "pct": 0.07296}, {"ds": "2026-05-09", "wn": "星期五", "we": "平日", "red": 16457.0, "pct": 0.090008}, {"ds": "2026-05-10", "wn": "星期六", "we": "週末", "red": 32703.0, "pct": 0.178879}, {"ds": "2026-05-11", "wn": "星期日", "we": "週末", "red": 17846.0, "pct": 0.097586}, {"ds": "2026-05-12", "wn": "星期一", "we": "平日", "red": 15960.0, "pct": 0.087255}, {"ds": "2026-05-13", "wn": "星期二", "we": "平日", "red": 11120.0, "pct": 0.060781}, {"ds": "2026-05-14", "wn": "星期三", "we": "平日", "red": 14279.0, "pct": 0.078031}, {"ds": "2026-05-15", "wn": "星期四", "we": "平日", "red": 14230.0, "pct": 0.077746}, {"ds": "2026-05-16", "wn": "星期五", "we": "平日", "red": 17593.0, "pct": 0.09612}, {"ds": "2026-05-17", "wn": "星期六", "we": "週末", "red": 31487.0, "pct": 0.172045}, {"ds": "2026-05-18", "wn": "星期日", "we": "週末", "red": 18471.0, "pct": 0.1009}, {"ds": "2026-05-19", "wn": "星期一", "we": "平日", "red": 15441.0, "pct": 0.084267}, {"ds": "2026-05-20", "wn": "星期二", "we": "平日", "red": 15125.0, "pct": 0.082529}, {"ds": "2026-05-21", "wn": "星期三", "we": "平日", "red": 12753.0, "pct": 0.069568}, {"ds": "2026-05-22", "wn": "星期四", "we": "平日", "red": 13420.0, "pct": 0.07319}, {"ds": "2026-05-23", "wn": "星期五", "we": "平日", "red": 16958.0, "pct": 0.092485}, {"ds": "2026-05-24", "wn": "星期六", "we": "週末", "red": 31650.0, "pct": 0.172627}, {"ds": "2026-05-25", "wn": "星期日", "we": "週末", "red": 17846.0, "pct": 0.097292}, {"ds": "2026-05-26", "wn": "星期一", "we": "平日", "red": 16105.0, "pct": 0.087765}, {"ds": "2026-05-27", "wn": "星期二", "we": "平日", "red": 15879.0, "pct": 0.0865}, {"ds": "2026-05-28", "wn": "星期三", "we": "平日", "red": 13782.0, "pct": 0.075054}, {"ds": "2026-05-29", "wn": "星期四", "we": "平日", "red": 13698.0, "pct": 0.074568}, {"ds": "2026-05-30", "wn": "星期五", "we": "平日", "red": 17924.0, "pct": 0.097573}, {"ds": "2026-05-31", "wn": "星期六", "we": "週末", "red": 31677.0, "pct": 0.17246}, {"ds": "2026-06-01", "wn": "星期日", "we": "週末", "red": 11740.0, "pct": 0.063893}, {"ds": "2026-06-02", "wn": "星期一", "we": "平日", "red": 13925.0, "pct": 0.075755}, {"ds": "2026-06-03", "wn": "星期二", "we": "平日", "red": 14594.0, "pct": 0.07937}, {"ds": "2026-06-04", "wn": "星期三", "we": "平日", "red": 11842.0, "pct": 0.064383}];
+   const tabFn=function(rows,t){
+      if(t==='weekend')return rows.filter(r=>r.we==='週末');
+      if(t==='weekday')return rows.filter(r=>r.we==='平日');
+      return rows;};
+   makeTable({id:'t_wkd',cols:cols,data:data,csv:'weekday_daily.csv',defaultSort:0,defaultDir:'asc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ <section class="card p-4 mt-6">
+ <h3 class="font-semibold text-slate-300 mb-2 text-sm">方法說明</h3>
+ <p class="text-xs leading-relaxed text-slate-400">依「日次統計」之「星期」欄（1=日、2=一…7=六）分組，計算各星期之日均、中位、最高、最低領券人次與平均領券率。週末定義為星期六（碼6）與星期日（碼1）。所有統計皆以 277 個有效日為母體，已排除日期欄缺值之佔位列。倍率＝週末日均 ÷ 平日日均，用以量化假日領券爆量效應；星期六為全週最高、週中（三/四）通常為低點。</p></section>
+</main>
+
+<footer class="mt-8 px-5 py-6 border-t border-[#243049] text-center text-xs text-slate-500 bg-[#0d1424]">
+ <p>資料來源檔：<span class="text-slate-300">online-source.xlsx</span>　·　資料更新時間：2026-06-05 11:08　·　生成日：2026-06-05</p>
+ <p class="mt-1 text-amber-400">⚠️ 僅供內部稽核參考</p>
+</footer></body></html>
+<script>
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#243049';Chart.defaults.font.family='PingFang TC,Microsoft JhengHei,Noto Sans TC,sans-serif';
+
+const WL=["\u661f\u671f\u65e5", "\u661f\u671f\u4e00", "\u661f\u671f\u4e8c", "\u661f\u671f\u4e09", "\u661f\u671f\u56db", "\u661f\u671f\u4e94", "\u661f\u671f\u516d"],WA=[15247, 15639, 14415, 14151, 15595, 24337, 20447],WM=[14624, 15524, 14172, 13771, 15185, 25661, 16588],WP=[8.59, 8.83, 8.12, 7.98, 8.8, 13.75, 11.45],WMAX=[30194, 43696, 36539, 36201, 35516, 37701, 35370],WMIN=[5362, 5484, 6953, 9965, 11530, 12104, 6174];
+new Chart(c_wkbar,{type:'bar',data:{labels:WL,datasets:[
+ {label:'日均',data:WA,backgroundColor:'#38bdf8'},
+ {label:'中位',data:WM,backgroundColor:'#a78bfa'}]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12}}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+new Chart(c_wkrange,{type:'bar',data:{labels:WL,datasets:[
+ {label:'最低',data:WMIN,backgroundColor:'#475569'},
+ {label:'日均',data:WA,backgroundColor:'#38bdf8'},
+ {label:'最高',data:WMAX,backgroundColor:'#34d399'}]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:12}}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+new Chart(c_wkpct,{type:'bar',data:{labels:WL,datasets:[{data:WP,backgroundColor:'#fbbf24'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+'%'}}}}});
+new Chart(c_wedonut,{type:'doughnut',data:{labels:['週末(六/日)','平日(一~五)'],datasets:[{data:[1427798,3309892],backgroundColor:['#34d399','#38bdf8'],borderColor:'#0b1020',borderWidth:2}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}}});
+new Chart(c_wesum,{type:'bar',data:{labels:WL,datasets:[{data:[609899, 609914, 576601, 566029, 608217, 949131, 817899],backgroundColor:'#60a5fa'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+
+</script>

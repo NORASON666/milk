@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月度與季節性比較 · 臺北市數位券稽核</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ html,body{background:#0b1020;color:#e5e9f0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",-apple-system,"Segoe UI",sans-serif}
+ .card{background:#151c2e;border:1px solid #243049;border-radius:14px}
+ .tile{background:#141b2c;border:1px solid #283450;border-radius:12px}
+ ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#33415e;border-radius:8px}::-webkit-scrollbar-track{background:#0f1626}
+ table.dt th{position:sticky;top:0;background:#1b2438;cursor:pointer;user-select:none;z-index:1}
+ table.dt th:hover{background:#243152}
+ table.dt tbody tr:nth-child(even){background:#121a2b}
+ table.dt tbody tr:hover{background:#1d2740}
+ .tab.active{background:#2563eb;color:#fff}
+ .badge{background:#1e293b;border:1px solid #334155}
+</style></head>
+<body class="min-h-screen">
+<script>
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+</script>
+
+
+<header class="px-5 pt-6 pb-4 border-b border-[#243049] bg-[#0d1424]">
+ <div class="max-w-7xl mx-auto">
+  <div class="flex flex-wrap items-center gap-3 justify-between">
+   <div>
+    <a href="index.html" class="text-sky-400 hover:text-sky-300 text-sm">← 回首頁</a>
+    <h1 class="text-2xl md:text-3xl font-bold mt-1">月度與季節性比較</h1>
+    <p class="text-slate-400 mt-1 text-sm">逐月領券量與領券率的季節型態：開學旺季衝高、寒假與農曆年節低谷的循環。</p>
+   </div>
+   <div class="text-right text-xs space-y-1">
+    <div class="inline-block badge rounded-lg px-3 py-1 text-amber-300 font-semibold">🗓 資料更新時間：2026-06-05 11:08</div>
+    <div class="text-slate-400">資料筆數：<span class="text-slate-200 font-semibold">277</span> 筆（2025-09-01 ~ 2026-06-04）</div>
+    <div class="text-slate-500">資料來源：online-source.xlsx</div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 pb-4">
+ <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5"><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">涵蓋月份</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">10 個月</div><div class="text-[11px] text-slate-500 mt-0.5">2025-09 ~ 2026-06</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">日均領券最高月</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">2025-09</div><div class="text-[11px] text-slate-500 mt-0.5">20,755 /日</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">日均領券最低月</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">2026-02</div><div class="text-[11px] text-slate-500 mt-0.5">13,874 /日（≥20日）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">開學月(2025-09)</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">20,755</div><div class="text-[11px] text-slate-500 mt-0.5">率 12.15%</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">年節月(2026-02)</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">13,874</div><div class="text-[11px] text-slate-500 mt-0.5">率 7.77%</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">全期日均領券</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">17,104</div><div class="text-[11px] text-slate-500 mt-0.5">277 日平均</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">月領券率區間</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">7.77% ~ 12.15%</div><div class="text-[11px] text-slate-500 mt-0.5">完整月</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最高月累計領券</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">622,644</div><div class="text-[11px] text-slate-500 mt-0.5">單月加總</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最低月累計領券</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">388,463</div><div class="text-[11px] text-slate-500 mt-0.5">完整月</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">開學/年節落差</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">6,881</div><div class="text-[11px] text-slate-500 mt-0.5">日均人次差距</div></div></section>
+ <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月度日均領券人次</h3><p class="text-xs text-slate-500 mb-2">去除各月天數差異後的真實月強度</p>
+      <div style="height:300px"><canvas id="c_mavg"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月度平均領券率（%）</h3>
+      <div style="height:300px"><canvas id="c_mpct"></canvas></div></div>
+ </section>
+ <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月度累計領券人次</h3>
+      <div style="height:260px"><canvas id="c_msum"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月度各類別領券（堆疊）</h3>
+      <div style="height:260px"><canvas id="c_mstack"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月內單日最高/最低領券</h3>
+      <div style="height:260px"><canvas id="c_mrange"></canvas></div></div>
+ </section>
+ 
+<section class="card p-4 mt-6" id="t_mon">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">月度彙總表（10 筆）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ <p class="text-xs text-slate-500 mb-2">註：2025-09 與 2026-06 為部分月（天數較少），日均較能公平比較；累計值受天數影響。</p>
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "ym", "label": "月份", "num": false, "cls": "font-semibold"}, {"key": "days", "label": "天數", "num": true, "fmt": "num"}, {"key": "red_avg", "label": "日均領券", "num": true, "fmt": "num", "cls": "text-sky-300"}, {"key": "red_sum", "label": "累計領券", "num": true, "fmt": "num"}, {"key": "pct_avg", "label": "平均領券率", "num": true, "fmt": "pct", "cls": "text-emerald-300"}, {"key": "tot_avg", "label": "平均母體", "num": true, "fmt": "num"}, {"key": "red_max", "label": "月內最高日", "num": true, "fmt": "num"}, {"key": "red_min", "label": "月內最低日", "num": true, "fmt": "num"}];
+   const data=[{"ym": "2025-09", "days": 30, "red_avg": 20755, "red_sum": 622644, "pct_avg": 0.121524, "tot_avg": 169750, "red_max": 43696, "red_min": 9671}, {"ym": "2025-10", "days": 31, "red_avg": 17171, "red_sum": 532300, "pct_avg": 0.098374, "tot_avg": 174560, "red_max": 29519, "red_min": 11236}, {"ym": "2025-11", "days": 30, "red_avg": 17674, "red_sum": 530230, "pct_avg": 0.100698, "tot_avg": 175521, "red_max": 30402, "red_min": 11926}, {"ym": "2025-12", "days": 31, "red_avg": 16554, "red_sum": 513166, "pct_avg": 0.093911, "tot_avg": 176277, "red_max": 30793, "red_min": 10571}, {"ym": "2026-01", "days": 31, "red_avg": 15662, "red_sum": 485525, "pct_avg": 0.08845, "tot_avg": 177104, "red_max": 31186, "red_min": 8981}, {"ym": "2026-02", "days": 28, "red_avg": 13874, "red_sum": 388463, "pct_avg": 0.077667, "tot_avg": 178670, "red_max": 34929, "red_min": 5362}, {"ym": "2026-03", "days": 31, "red_avg": 17526, "red_sum": 543319, "pct_avg": 0.096919, "tot_avg": 180847, "red_max": 32562, "red_min": 11136}, {"ym": "2026-04", "days": 30, "red_avg": 17202, "red_sum": 516055, "pct_avg": 0.094433, "tot_avg": 182148, "red_max": 35370, "red_min": 10153}, {"ym": "2026-05", "days": 31, "red_avg": 17867, "red_sum": 553887, "pct_avg": 0.097581, "tot_avg": 183100, "red_max": 32703, "red_min": 11120}, {"ym": "2026-06", "days": 4, "red_avg": 13025, "red_sum": 52101, "pct_avg": 0.07085, "tot_avg": 183842, "red_max": 14594, "red_min": 11740}];
+   const tabFn=null;
+   makeTable({id:'t_mon',cols:cols,data:data,csv:'monthly_summary.csv',defaultSort:2,defaultDir:'desc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ <section class="card p-4 mt-6">
+ <h3 class="font-semibold text-slate-300 mb-2 text-sm">方法說明</h3>
+ <p class="text-xs leading-relaxed text-slate-400">依「年-月」分組（共 10 個月，含部分月 2025-09 起算第 1 日與 2026-06 僅 4 日）。日均領券＝該月領券人次總和÷該月有效天數，可去除各月日數差異；累計領券為該月加總。平均領券率為該月每日領券率之算術平均。比較月度強弱時以日均為主，並標註部分月避免誤判。開學月（9月）與年節月（2月）呈明顯季節落差。</p></section>
+</main>
+
+<footer class="mt-8 px-5 py-6 border-t border-[#243049] text-center text-xs text-slate-500 bg-[#0d1424]">
+ <p>資料來源檔：<span class="text-slate-300">online-source.xlsx</span>　·　資料更新時間：2026-06-05 11:08　·　生成日：2026-06-05</p>
+ <p class="mt-1 text-amber-400">⚠️ 僅供內部稽核參考</p>
+</footer></body></html>
+<script>
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#243049';Chart.defaults.font.family='PingFang TC,Microsoft JhengHei,Noto Sans TC,sans-serif';
+
+const ML=["2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"];
+new Chart(c_mavg,{type:'bar',data:{labels:ML,datasets:[{data:[20755, 17171, 17674, 16554, 15662, 13874, 17526, 17202, 17867, 13025],backgroundColor:'#38bdf8'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+new Chart(c_mpct,{type:'line',data:{labels:ML,datasets:[{label:'平均領券率',data:[12.15, 9.84, 10.07, 9.39, 8.85, 7.77, 9.69, 9.44, 9.76, 7.08],borderColor:'#fbbf24',backgroundColor:'rgba(251,191,36,.15)',fill:true,tension:.3,pointRadius:3}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+'%'}}}}});
+new Chart(c_msum,{type:'bar',data:{labels:ML,datasets:[{data:[622644, 532300, 530230, 513166, 485525, 388463, 543319, 516055, 553887, 52101],backgroundColor:'#a78bfa'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+new Chart(c_mstack,{type:'bar',data:{labels:ML,datasets:[
+ {label:'國小生',data:[422220, 350739, 345947, 333407, 308415, 238963, 347177, 323828, 346584, 33614],backgroundColor:'#38bdf8'},
+ {label:'本市幼兒',data:[173494, 151747, 151978, 146773, 142851, 116219, 150915, 147136, 157075, 14875],backgroundColor:'#34d399'},
+ {label:'非本市幼兒',data:[19346, 20899, 22516, 22855, 23317, 23693, 33274, 33656, 38054, 2819],backgroundColor:'#fbbf24'},
+ {label:'兒童卡愛心卡',data:[7584, 8915, 9789, 10131, 10942, 9588, 11953, 11435, 12174, 793],backgroundColor:'#f472b6'}
+]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10,font:{size:10}}}},scales:{x:{stacked:true},y:{stacked:true}}}});
+new Chart(c_mrange,{type:'bar',data:{labels:ML,datasets:[
+ {label:'月內最高日',data:[43696, 29519, 30402, 30793, 31186, 34929, 32562, 35370, 32703, 14594],backgroundColor:'#34d399'},
+ {label:'月內最低日',data:[9671, 11236, 11926, 10571, 8981, 5362, 11136, 10153, 11120, 11740],backgroundColor:'#f87171'}]},options:{maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+
+</script>

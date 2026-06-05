@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>數位券領用 深度分析總報告 · 臺北市數位學習中心</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ html,body{background:#0b1020;color:#e5e9f0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",-apple-system,"Segoe UI",sans-serif}
+ .card{background:#151c2e;border:1px solid #243049;border-radius:14px}
+ .tile{background:#141b2c;border:1px solid #283450;border-radius:12px}
+ ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#33415e;border-radius:8px}::-webkit-scrollbar-track{background:#0f1626}
+ table.dt th{position:sticky;top:0;background:#1b2438;cursor:pointer;user-select:none;z-index:1}
+ table.dt th:hover{background:#243152}
+ table.dt tbody tr:nth-child(even){background:#121a2b}
+ table.dt tbody tr:hover{background:#1d2740}
+ .tab.active{background:#2563eb;color:#fff}
+ .badge{background:#1e293b;border:1px solid #334155}
+</style></head>
+<body class="min-h-screen">
+<script>
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+</script>
+
+<header class="px-5 pt-7 pb-5 border-b border-[#243049] bg-gradient-to-b from-[#101a30] to-[#0d1424]">
+ <div class="max-w-7xl mx-auto">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+   <div>
+    <div class="text-xs text-sky-400 font-semibold tracking-wide">臺北市數位學習中心 · 內部稽核分析</div>
+    <h1 class="text-2xl md:text-4xl font-bold mt-1">數位券領用情形 深度分析總報告</h1>
+    <p class="text-slate-400 mt-2 text-sm max-w-3xl">涵蓋 2025-09-01 至 2026-06-04 共 277 個有效日，從時序、類別、領券率、星期、月度、母體、制度、品質八個面向，系統剖析全市數位學習券（領券）領用情形。</p>
+   </div>
+   <div class="text-right text-xs space-y-1">
+    <div class="inline-block badge rounded-lg px-3 py-1.5 text-amber-300 font-semibold text-sm">🗓 資料更新時間：2026-06-05 11:08</div>
+    <div class="text-slate-400">資料來源：<span class="text-slate-200">online-source.xlsx</span></div>
+    <div class="text-slate-500">生成日：2026-06-05　·　有效資料 277 筆</div>
+   </div>
+  </div>
+ </div>
+</header>
+<main class="max-w-7xl mx-auto px-5 pb-6">
+ <section class="card p-5 mt-5">
+   <h2 class="font-semibold text-slate-200 mb-2">執行摘要</h2>
+   <p class="text-sm text-slate-300 leading-relaxed">
+   全期累計領券 <b class="text-emerald-300">4,737,690</b> 人次，日均 17,104 人次、平均領券率 9.6%。
+   領用呈明顯季節與星期節律：開學首週（2025-09-24）衝至單日 43,696 人次高峰，農曆年節（2026-02-17）跌至 5,362 谷底，峰谷相差約 8 倍；週六為一週最旺。
+   類別上以<b>國小生</b>為絕對主力（佔 64.4%），補助對象母體由 158,141 擴張至 183,930（+16.3%）。
+   然每日逾九成母體未領券，領用率仍有提升空間；資料端另檢出 1 筆非整數登打與 2 個缺漏日，建議修正。
+   </p>
+ </section>
+ <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5"><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">資料天數</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">277 天</div><div class="text-[11px] text-slate-500 mt-0.5">2025-09-01 ~ 2026-06-04</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">累計領券人次</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">4,737,690</div><div class="text-[11px] text-slate-500 mt-0.5">4 類別全期加總</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">日均領券人次</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">17,104</div><div class="text-[11px] text-slate-500 mt-0.5">中位 15,195</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">全市日均領券率</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">9.64%</div><div class="text-[11px] text-slate-500 mt-0.5">區間 3.00%~25.21%</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">單日最高領券</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">43,696</div><div class="text-[11px] text-slate-500 mt-0.5">2025-09-24（一）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">單日最低領券</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">5,362</div><div class="text-[11px] text-slate-500 mt-0.5">2026-02-17（日）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">母體規模</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">158,141 → 183,930</div><div class="text-[11px] text-slate-500 mt-0.5">淨增 +25,789（+16.3%）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最大宗類別</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">國小生</div><div class="text-[11px] text-slate-500 mt-0.5">64.4% 領券</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">週末/平日倍率</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">1.06×</div><div class="text-[11px] text-slate-500 mt-0.5">週末日均較高</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">資料品質</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">2 缺漏 + 1 小數</div><div class="text-[11px] text-slate-500 mt-0.5">另 41 佔位列</div></div></section>
+ <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-5">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">月度日均領券人次（總覽）</h3>
+      <div style="height:270px"><canvas id="c_ov1"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">累計領券 類別佔比（總覽）</h3>
+      <div style="height:270px"><canvas id="c_ov2"></canvas></div></div>
+ </section>
+ <section class="card p-5 mt-6">
+   <h2 class="font-semibold text-slate-200 mb-3">重點發現</h2>
+   <ol class="grid md:grid-cols-2 gap-x-6 gap-y-2 text-sm text-slate-300 list-decimal pl-5">
+   <li class="leading-relaxed"><b>開學首週為全期高峰</b>：2025-09-24（一）單日領券達 <b>43,696</b> 人次、領券率 <b>25.2%</b>，遠高於全期日均 17,104。</li><li class="leading-relaxed"><b>農曆年節為全期谷底</b>：2026-02-17（日）僅 <b>5,362</b> 人次、3.0%，峰谷相差約 8 倍。</li><li class="leading-relaxed"><b>國小生為絕對主力</b>：累計領券 3,050,894 人次，佔四類別 <b>64.4%</b>；本市就讀幼兒次之（28.6%）。</li><li class="leading-relaxed"><b>週末顯著爆量</b>：星期六日均領券最高，週末（六/日）日均 17,847 高於平日 16,801，倍率 1.06×。</li><li class="leading-relaxed"><b>季節循環明顯</b>：日均領券最高月為 2025-09（20,755/日），最低月為 2026-02（13,874/日，≥20日月），落差 6,881。</li><li class="leading-relaxed"><b>母體持續擴張</b>：補助對象總人數由 158,141 成長至 183,930（+16.3%），其中非本市幼兒與兒童卡愛心卡基期小、成長倍率最高。</li><li class="leading-relaxed"><b>領用率偏低</b>：全市日均領券率僅 9.6%，意即每日逾九成補助對象未領券，政策觸及仍有大幅提升空間。</li><li class="leading-relaxed"><b>資料品質須留意</b>：2026-03-09 之「本市就讀幼兒」出現非整數值 4.498（疑登打誤差），另缺 2026-01-08、02-08 兩日；末端含 41 列空白佔位。</li>
+   </ol>
+ </section>
+ <h2 class="font-semibold text-slate-200 mt-7 mb-3 text-lg">八大分析面向導覽</h2>
+ <section class="grid grid-cols-1 md:grid-cols-2 gap-3"><a href="trend-overview.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #38bdf8">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">1. 時序總覽與每日領券趨勢</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">277 天領券人次/率走勢，標示開學衝高、年節低谷的整體節奏。</p>
+      </a><a href="category-mix.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #f472b6">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">2. 四大補助類別結構分析</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">國小生／本市幼兒／非本市幼兒／兒童卡愛心卡 的領券量與佔比結構。</p>
+      </a><a href="redemption-rate.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #34d399">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">3. 領券率深度剖析</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">母體與實際領用的落差，各類別領券率高低與月度變化。</p>
+      </a><a href="weekday-effect.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #fbbf24">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">4. 星期與週末效應</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">量化週六爆量、週中疲軟的一週領券節律與週末倍率。</p>
+      </a><a href="monthly-season.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #a78bfa">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">5. 月度與季節性比較</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">逐月領券強度與領券率的季節循環，開學旺季 vs 年節低谷。</p>
+      </a><a href="population-growth.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #22d3ee">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">6. 母體成長與涵蓋擴張</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">補助對象母體 158k→184k，各類別規模擴張動能。</p>
+      </a><a href="policy-mapping.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #fb923c">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">7. 補助對象規劃與卡證制度對照</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">教育階段×卡證×對應系統制度結構，對照日次統計口徑差異。</p>
+      </a><a href="peak-anomaly.html" class="card p-4 block hover:border-sky-500/60 transition group" style="border-left:4px solid #f87171">
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-semibold text-slate-100 group-hover:text-sky-300">8. 峰谷與異常日稽核</h3>
+          <span class="text-sky-400 group-hover:translate-x-1 transition text-sm whitespace-nowrap">→ 進入分析</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">極值日盤點＋缺漏日、非整數登打、佔位列等資料品質檢出。</p>
+      </a></section>
+ <section class="card p-5 mt-6">
+   <h2 class="font-semibold text-slate-200 mb-3">稽核建議</h2>
+   <ul class="space-y-2 text-sm text-slate-300 list-disc pl-5">
+   <li class="leading-relaxed">針對週中（三/四）與寒假低谷期加強推播與校園提醒，平滑領券曲線、提升整體觸及率。</li><li class="leading-relaxed">釐清「日次統計」未納入國中階段之原因；若國中亦屬補助對象，建議補齊統計口徑以利完整稽核。</li><li class="leading-relaxed">修正 2026-03-09 非整數登打、補齊 2026-01-08／02-08 缺漏日，並清理末端空白佔位列，提升資料可信度。</li><li class="leading-relaxed">領券率長期低於 10%，建議檢視領券流程便利性與宣導管道，設定分類別觸及率目標。</li><li class="leading-relaxed">非本市幼兒與兒童卡愛心卡母體快速成長，宜持續追蹤其領用率是否同步提升。</li>
+   </ul>
+ </section>
+</main>
+<footer class="mt-8 px-5 py-6 border-t border-[#243049] text-center text-xs text-slate-500 bg-[#0d1424]">
+ <p>資料來源檔：<span class="text-slate-300">online-source.xlsx</span>　·　資料更新時間：2026-06-05 11:08　·　生成日：2026-06-05　·　臺北市數位學習中心</p>
+ <p class="mt-1 text-amber-400">⚠️ 僅供內部稽核參考</p>
+</footer>
+<script>
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#243049';Chart.defaults.font.family='PingFang TC,Microsoft JhengHei,Noto Sans TC,sans-serif';
+
+new Chart(c_ov1,{type:'bar',data:{labels:["2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"],datasets:[{data:[20755, 17171, 17674, 16554, 15662, 13874, 17526, 17202, 17867, 13025],backgroundColor:'#38bdf8'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()}}}}});
+new Chart(c_ov2,{type:'doughnut',data:{labels:["\u570b\u5c0f\u751f", "\u5152\u7ae5\u5361\u53ca\u611b\u5fc3\u5361", "\u672c\u5e02\u5c31\u8b80\u5e7c\u5152", "\u975e\u672c\u5e02\u5e7c\u5152"],datasets:[{data:[3050894, 93304, 1353063, 240429],backgroundColor:["#38bdf8", "#f472b6", "#34d399", "#fbbf24"],borderColor:'#0b1020',borderWidth:2}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{boxWidth:12}},tooltip:{callbacks:{label:c=>c.label+': '+c.raw.toLocaleString()+' ('+(c.raw/4737690*100).toFixed(1)+'%)'}}}}});
+</script>

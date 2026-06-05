@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>峰谷與異常日稽核 · 臺北市數位券稽核</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ html,body{background:#0b1020;color:#e5e9f0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",-apple-system,"Segoe UI",sans-serif}
+ .card{background:#151c2e;border:1px solid #243049;border-radius:14px}
+ .tile{background:#141b2c;border:1px solid #283450;border-radius:12px}
+ ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#33415e;border-radius:8px}::-webkit-scrollbar-track{background:#0f1626}
+ table.dt th{position:sticky;top:0;background:#1b2438;cursor:pointer;user-select:none;z-index:1}
+ table.dt th:hover{background:#243152}
+ table.dt tbody tr:nth-child(even){background:#121a2b}
+ table.dt tbody tr:hover{background:#1d2740}
+ .tab.active{background:#2563eb;color:#fff}
+ .badge{background:#1e293b;border:1px solid #334155}
+</style></head>
+<body class="min-h-screen">
+<script>
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+</script>
+
+
+<header class="px-5 pt-6 pb-4 border-b border-[#243049] bg-[#0d1424]">
+ <div class="max-w-7xl mx-auto">
+  <div class="flex flex-wrap items-center gap-3 justify-between">
+   <div>
+    <a href="index.html" class="text-sky-400 hover:text-sky-300 text-sm">← 回首頁</a>
+    <h1 class="text-2xl md:text-3xl font-bold mt-1">峰谷與異常日稽核</h1>
+    <p class="text-slate-400 mt-1 text-sm">全期領券極值日盤點，並系統性檢出缺漏日、非整數登打、空白佔位列等資料品質議題。</p>
+   </div>
+   <div class="text-right text-xs space-y-1">
+    <div class="inline-block badge rounded-lg px-3 py-1 text-amber-300 font-semibold">🗓 資料更新時間：2026-06-05 11:08</div>
+    <div class="text-slate-400">資料筆數：<span class="text-slate-200 font-semibold">277</span> 筆（2025-09-01 ~ 2026-06-04）</div>
+    <div class="text-slate-500">資料來源：online-source.xlsx</div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 pb-4">
+ <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5"><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">單日最高領券</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">43,696</div><div class="text-[11px] text-slate-500 mt-0.5">2025-09-24（一）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">單日最低領券</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">5,362</div><div class="text-[11px] text-slate-500 mt-0.5">2026-02-17（日）</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">最高/最低倍率</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">8.1×</div><div class="text-[11px] text-slate-500 mt-0.5">峰谷比</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">領券率最高</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">25.21%</div><div class="text-[11px] text-slate-500 mt-0.5">2025-09-24</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">日均/標準差</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">17,104 / 6,434</div><div class="text-[11px] text-slate-500 mt-0.5">人次</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">缺漏日數</div>
+      <div class="text-xl md:text-2xl font-bold text-rose-300 mt-1 tabular-nums">2 天</div><div class="text-[11px] text-slate-500 mt-0.5">2026-01-08、02-08</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">小數異常列</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">1 列</div><div class="text-[11px] text-slate-500 mt-0.5">2026-03-09</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">空白佔位列</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">41 列</div><div class="text-[11px] text-slate-500 mt-0.5">僅年份、無日期</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">有效資料列</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">277 列</div><div class="text-[11px] text-slate-500 mt-0.5">完整日期之列</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">資料完整度</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">87.1%</div><div class="text-[11px] text-slate-500 mt-0.5">有效/總列</div></div></section>
+ <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">每日領券人次分布（直方圖）</h3><p class="text-xs text-slate-500 mb-2">多數日落於 1~2 萬人次區間</p>
+      <div style="height:300px"><canvas id="c_dist"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">TOP10 vs BOTTOM10 領券日</h3>
+      <div style="height:300px"><canvas id="c_tb"></canvas></div></div>
+ </section>
+ 
+<section class="card p-4 mt-6" id="t_anlist">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">異常與資料品質清單（6 項）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ 
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "type", "label": "類型", "num": false, "cls": "font-semibold text-amber-300"}, {"key": "ds", "label": "日期/位置", "num": false}, {"key": "detail", "label": "說明", "num": false}];
+   const data=[{"type": "極大值", "ds": "2025-09-24", "detail": "單日領券 43,696（一），領券率 25.21%，為全期最高（開學首週週三）"}, {"type": "極小值", "ds": "2026-02-17", "detail": "單日領券 5,362（日），領券率 3.00%，為全期最低（接近農曆年節）"}, {"type": "小數異常", "ds": "2026-03-09", "detail": "本市就讀幼兒領券 = 4.498（非整數），使總計 = 11136.498，疑似資料登打誤差，整數應為 11136"}, {"type": "缺漏日", "ds": "2026-01-08", "detail": "日期序列中缺此日（前後皆有資料），無對應列"}, {"type": "缺漏日", "ds": "2026-02-08", "detail": "日期序列中缺此日（前後皆有資料），無對應列"}, {"type": "佔位列", "ds": "2026 多列", "detail": "試算表末端 41 列僅填年份 2026、其餘欄位空白，已排除於所有統計"}];
+   const tabFn=null;
+   makeTable({id:'t_anlist',cols:cols,data:data,csv:'anomaly_list.csv',defaultSort:0,defaultDir:'asc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ 
+<section class="card p-4 mt-6" id="t_abn">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">每日明細與異常標記（全 277 筆）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     <div class="ttabs flex flex-wrap gap-1.5 text-xs"><button class="tab active rounded-md px-3 py-1" data-tab="all">全部</button><button class="tab badge rounded-md px-3 py-1" data-tab="top">TOP30 高峰</button><button class="tab badge rounded-md px-3 py-1" data-tab="bottom">BOTTOM30 低谷</button><button class="tab badge rounded-md px-3 py-1" data-tab="abn">僅異常列</button></div>
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ 
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "ds", "label": "日期", "num": false}, {"key": "wn", "label": "星期", "num": false}, {"key": "tot", "label": "總母體", "num": true, "fmt": "num"}, {"key": "red", "label": "領券人次", "num": true, "fmt": "num", "cls": "text-sky-300 font-semibold"}, {"key": "pct", "label": "領券率", "num": true, "fmt": "pct", "cls": "text-emerald-300"}, {"key": "flag", "label": "異常標記", "num": false, "cls": "text-rose-300"}];
+   const data=[{"ds": "2025-09-01", "wn": "六", "red": 9671.0, "pct": 0.061154, "tot": 158141, "flag": ""}, {"ds": "2025-09-02", "wn": "日", "red": 9901.0, "pct": 0.062022, "tot": 159637, "flag": ""}, {"ds": "2025-09-03", "wn": "一", "red": 14084.0, "pct": 0.08755, "tot": 160868, "flag": ""}, {"ds": "2025-09-04", "wn": "二", "red": 12335.0, "pct": 0.076269, "tot": 161730, "flag": ""}, {"ds": "2025-09-05", "wn": "三", "red": 14156.0, "pct": 0.086826, "tot": 163039, "flag": ""}, {"ds": "2025-09-06", "wn": "四", "red": 14898.0, "pct": 0.090654, "tot": 164339, "flag": ""}, {"ds": "2025-09-07", "wn": "五", "red": 25661.0, "pct": 0.156138, "tot": 164348, "flag": ""}, {"ds": "2025-09-08", "wn": "六", "red": 15626.0, "pct": 0.093473, "tot": 167171, "flag": ""}, {"ds": "2025-09-09", "wn": "日", "red": 13320.0, "pct": 0.078988, "tot": 168634, "flag": ""}, {"ds": "2025-09-10", "wn": "一", "red": 14950.0, "pct": 0.087886, "tot": 170106, "flag": ""}, {"ds": "2025-09-11", "wn": "二", "red": 13636.0, "pct": 0.080162, "tot": 170106, "flag": ""}, {"ds": "2025-09-12", "wn": "三", "red": 14564.0, "pct": 0.084987, "tot": 171367, "flag": ""}, {"ds": "2025-09-13", "wn": "四", "red": 17647.0, "pct": 0.102385, "tot": 172359, "flag": ""}, {"ds": "2025-09-14", "wn": "五", "red": 30218.0, "pct": 0.176038, "tot": 171656, "flag": ""}, {"ds": "2025-09-15", "wn": "六", "red": 17398.0, "pct": 0.10121, "tot": 171900, "flag": ""}, {"ds": "2025-09-16", "wn": "日", "red": 15728.0, "pct": 0.091394, "tot": 172091, "flag": ""}, {"ds": "2025-09-17", "wn": "一", "red": 16084.0, "pct": 0.093321, "tot": 172351, "flag": ""}, {"ds": "2025-09-18", "wn": "二", "red": 14730.0, "pct": 0.08526, "tot": 172765, "flag": ""}, {"ds": "2025-09-19", "wn": "三", "red": 15693.0, "pct": 0.090743, "tot": 172939, "flag": ""}, {"ds": "2025-09-20", "wn": "四", "red": 17687.0, "pct": 0.10227, "tot": 172944, "flag": ""}, {"ds": "2025-09-21", "wn": "五", "red": 28268.0, "pct": 0.163515, "tot": 172877, "flag": ""}, {"ds": "2025-09-22", "wn": "六", "red": 27158.0, "pct": 0.156972, "tot": 173012, "flag": ""}, {"ds": "2025-09-23", "wn": "日", "red": 30194.0, "pct": 0.174377, "tot": 173154, "flag": ""}, {"ds": "2025-09-24", "wn": "一", "red": 43696.0, "pct": 0.252051, "tot": 173362, "flag": ""}, {"ds": "2025-09-25", "wn": "二", "red": 36539.0, "pct": 0.210597, "tot": 173502, "flag": ""}, {"ds": "2025-09-26", "wn": "三", "red": 36201.0, "pct": 0.208518, "tot": 173611, "flag": ""}, {"ds": "2025-09-27", "wn": "四", "red": 35516.0, "pct": 0.204571, "tot": 173612, "flag": ""}, {"ds": "2025-09-28", "wn": "五", "red": 37701.0, "pct": 0.217192, "tot": 173584, "flag": ""}, {"ds": "2025-09-29", "wn": "六", "red": 9914.0, "pct": 0.057114, "tot": 173584, "flag": ""}, {"ds": "2025-09-30", "wn": "日", "red": 19470.0, "pct": 0.112089, "tot": 173702, "flag": ""}, {"ds": "2025-10-01", "wn": "一", "red": 18613.0, "pct": 0.107108, "tot": 173778, "flag": ""}, {"ds": "2025-10-02", "wn": "二", "red": 17072.0, "pct": 0.098194, "tot": 173860, "flag": ""}, {"ds": "2025-10-03", "wn": "三", "red": 17303.0, "pct": 0.099454, "tot": 173980, "flag": ""}, {"ds": "2025-10-04", "wn": "四", "red": 16139.0, "pct": 0.092764, "tot": 173980, "flag": ""}, {"ds": "2025-10-05", "wn": "五", "red": 20662.0, "pct": 0.118773, "tot": 173962, "flag": ""}, {"ds": "2025-10-06", "wn": "六", "red": 11236.0, "pct": 0.064589, "tot": 173962, "flag": ""}, {"ds": "2025-10-07", "wn": "日", "red": 21427.0, "pct": 0.12311, "tot": 174048, "flag": ""}, {"ds": "2025-10-08", "wn": "一", "red": 20222.0, "pct": 0.115941, "tot": 174416, "flag": ""}, {"ds": "2025-10-09", "wn": "二", "red": 17369.0, "pct": 0.099548, "tot": 174479, "flag": ""}, {"ds": "2025-10-10", "wn": "三", "red": 13710.0, "pct": 0.078576, "tot": 174480, "flag": ""}, {"ds": "2025-10-11", "wn": "四", "red": 14476.0, "pct": 0.082977, "tot": 174458, "flag": ""}, {"ds": "2025-10-12", "wn": "五", "red": 24841.0, "pct": 0.14239, "tot": 174458, "flag": ""}, {"ds": "2025-10-13", "wn": "六", "red": 19518.0, "pct": 0.111825, "tot": 174541, "flag": ""}, {"ds": "2025-10-14", "wn": "日", "red": 17223.0, "pct": 0.098656, "tot": 174576, "flag": ""}, {"ds": "2025-10-15", "wn": "一", "red": 17340.0, "pct": 0.099301, "tot": 174620, "flag": ""}, {"ds": "2025-10-16", "wn": "二", "red": 14343.0, "pct": 0.082119, "tot": 174662, "flag": ""}, {"ds": "2025-10-17", "wn": "三", "red": 14052.0, "pct": 0.080424, "tot": 174724, "flag": ""}, {"ds": "2025-10-18", "wn": "四", "red": 16255.0, "pct": 0.093032, "tot": 174724, "flag": ""}, {"ds": "2025-10-19", "wn": "五", "red": 25624.0, "pct": 0.146673, "tot": 174702, "flag": ""}, {"ds": "2025-10-20", "wn": "六", "red": 12630.0, "pct": 0.072274, "tot": 174752, "flag": ""}, {"ds": "2025-10-21", "wn": "日", "red": 11944.0, "pct": 0.068337, "tot": 174781, "flag": ""}, {"ds": "2025-10-22", "wn": "一", "red": 16250.0, "pct": 0.092937, "tot": 174850, "flag": ""}, {"ds": "2025-10-23", "wn": "二", "red": 16037.0, "pct": 0.091701, "tot": 174883, "flag": ""}, {"ds": "2025-10-24", "wn": "三", "red": 14934.0, "pct": 0.085394, "tot": 174883, "flag": ""}, {"ds": "2025-10-25", "wn": "四", "red": 16462.0, "pct": 0.094132, "tot": 174883, "flag": ""}, {"ds": "2025-10-26", "wn": "五", "red": 29519.0, "pct": 0.168813, "tot": 174862, "flag": ""}, {"ds": "2025-10-27", "wn": "六", "red": 16841.0, "pct": 0.096281, "tot": 174915, "flag": ""}, {"ds": "2025-10-28", "wn": "日", "red": 14344.0, "pct": 0.081981, "tot": 174968, "flag": ""}, {"ds": "2025-10-29", "wn": "一", "red": 17296.0, "pct": 0.098826, "tot": 175014, "flag": ""}, {"ds": "2025-10-30", "wn": "二", "red": 14648.0, "pct": 0.083678, "tot": 175052, "flag": ""}, {"ds": "2025-10-31", "wn": "三", "red": 13970.0, "pct": 0.079783, "tot": 175099, "flag": ""}, {"ds": "2025-11-01", "wn": "四", "red": 16664.0, "pct": 0.095169, "tot": 175099, "flag": ""}, {"ds": "2025-11-02", "wn": "五", "red": 29271.0, "pct": 0.16718, "tot": 175087, "flag": ""}, {"ds": "2025-11-03", "wn": "六", "red": 15384.0, "pct": 0.087858, "tot": 175100, "flag": ""}, {"ds": "2025-11-04", "wn": "日", "red": 14895.0, "pct": 0.085059, "tot": 175114, "flag": ""}, {"ds": "2025-11-05", "wn": "一", "red": 16433.0, "pct": 0.093804, "tot": 175185, "flag": ""}, {"ds": "2025-11-06", "wn": "二", "red": 14904.0, "pct": 0.085068, "tot": 175202, "flag": ""}, {"ds": "2025-11-07", "wn": "三", "red": 14805.0, "pct": 0.08449, "tot": 175228, "flag": ""}, {"ds": "2025-11-08", "wn": "四", "red": 16957.0, "pct": 0.096762, "tot": 175245, "flag": ""}, {"ds": "2025-11-09", "wn": "五", "red": 28886.0, "pct": 0.16471, "tot": 175375, "flag": ""}, {"ds": "2025-11-10", "wn": "六", "red": 13920.0, "pct": 0.079353, "tot": 175418, "flag": ""}, {"ds": "2025-11-11", "wn": "日", "red": 13346.0, "pct": 0.076065, "tot": 175455, "flag": ""}, {"ds": "2025-11-12", "wn": "一", "red": 17897.0, "pct": 0.101984, "tot": 175489, "flag": ""}, {"ds": "2025-11-13", "wn": "二", "red": 11926.0, "pct": 0.067946, "tot": 175521, "flag": ""}, {"ds": "2025-11-14", "wn": "三", "red": 16529.0, "pct": 0.094152, "tot": 175557, "flag": ""}, {"ds": "2025-11-15", "wn": "四", "red": 17498.0, "pct": 0.099671, "tot": 175557, "flag": ""}, {"ds": "2025-11-16", "wn": "五", "red": 30402.0, "pct": 0.173194, "tot": 175537, "flag": ""}, {"ds": "2025-11-17", "wn": "六", "red": 14201.0, "pct": 0.080878, "tot": 175585, "flag": ""}, {"ds": "2025-11-18", "wn": "日", "red": 14367.0, "pct": 0.081804, "tot": 175627, "flag": ""}, {"ds": "2025-11-19", "wn": "一", "red": 16420.0, "pct": 0.093476, "tot": 175660, "flag": ""}, {"ds": "2025-11-20", "wn": "二", "red": 14105.0, "pct": 0.080283, "tot": 175690, "flag": ""}, {"ds": "2025-11-21", "wn": "三", "red": 14801.0, "pct": 0.084239, "tot": 175702, "flag": ""}, {"ds": "2025-11-22", "wn": "四", "red": 16469.0, "pct": 0.093727, "tot": 175712, "flag": ""}, {"ds": "2025-11-23", "wn": "五", "red": 30126.0, "pct": 0.171459, "tot": 175704, "flag": ""}, {"ds": "2025-11-24", "wn": "六", "red": 16769.0, "pct": 0.09541, "tot": 175757, "flag": ""}, {"ds": "2025-11-25", "wn": "日", "red": 13816.0, "pct": 0.078599, "tot": 175778, "flag": ""}, {"ds": "2025-11-26", "wn": "一", "red": 16134.0, "pct": 0.091766, "tot": 175816, "flag": ""}, {"ds": "2025-11-27", "wn": "二", "red": 13604.0, "pct": 0.077368, "tot": 175836, "flag": ""}, {"ds": "2025-11-28", "wn": "三", "red": 14038.0, "pct": 0.079827, "tot": 175856, "flag": ""}, {"ds": "2025-11-29", "wn": "四", "red": 16135.0, "pct": 0.091739, "tot": 175880, "flag": ""}, {"ds": "2025-11-30", "wn": "五", "red": 29528.0, "pct": 0.167906, "tot": 175860, "flag": ""}, {"ds": "2025-12-01", "wn": "六", "red": 16116.0, "pct": 0.091621, "tot": 175899, "flag": ""}, {"ds": "2025-12-02", "wn": "日", "red": 15823.0, "pct": 0.089944, "tot": 175921, "flag": ""}, {"ds": "2025-12-03", "wn": "一", "red": 14821.0, "pct": 0.084237, "tot": 175945, "flag": ""}, {"ds": "2025-12-04", "wn": "二", "red": 13418.0, "pct": 0.076251, "tot": 175971, "flag": ""}, {"ds": "2025-12-05", "wn": "三", "red": 13760.0, "pct": 0.078167, "tot": 176033, "flag": ""}, {"ds": "2025-12-06", "wn": "四", "red": 16035.0, "pct": 0.091091, "tot": 176033, "flag": ""}, {"ds": "2025-12-07", "wn": "五", "red": 29866.0, "pct": 0.16968, "tot": 176014, "flag": ""}, {"ds": "2025-12-08", "wn": "六", "red": 14716.0, "pct": 0.083588, "tot": 176053, "flag": ""}, {"ds": "2025-12-09", "wn": "日", "red": 14693.0, "pct": 0.083448, "tot": 176073, "flag": ""}, {"ds": "2025-12-10", "wn": "一", "red": 16596.0, "pct": 0.094238, "tot": 176108, "flag": ""}, {"ds": "2025-12-11", "wn": "二", "red": 13653.0, "pct": 0.077514, "tot": 176137, "flag": ""}, {"ds": "2025-12-12", "wn": "三", "red": 12643.0, "pct": 0.071754, "tot": 176199, "flag": ""}, {"ds": "2025-12-13", "wn": "四", "red": 15926.0, "pct": 0.090363, "tot": 176245, "flag": ""}, {"ds": "2025-12-14", "wn": "五", "red": 30793.0, "pct": 0.174738, "tot": 176224, "flag": ""}, {"ds": "2025-12-15", "wn": "六", "red": 16408.0, "pct": 0.093085, "tot": 176269, "flag": ""}, {"ds": "2025-12-16", "wn": "日", "red": 15034.0, "pct": 0.085272, "tot": 176306, "flag": ""}, {"ds": "2025-12-17", "wn": "一", "red": 15543.0, "pct": 0.088145, "tot": 176335, "flag": ""}, {"ds": "2025-12-18", "wn": "二", "red": 13119.0, "pct": 0.07439, "tot": 176354, "flag": ""}, {"ds": "2025-12-19", "wn": "三", "red": 12799.0, "pct": 0.072576, "tot": 176354, "flag": ""}, {"ds": "2025-12-20", "wn": "四", "red": 16068.0, "pct": 0.091099, "tot": 176379, "flag": ""}, {"ds": "2025-12-21", "wn": "五", "red": 28889.0, "pct": 0.163796, "tot": 176372, "flag": ""}, {"ds": "2025-12-22", "wn": "六", "red": 16226.0, "pct": 0.09197, "tot": 176428, "flag": ""}, {"ds": "2025-12-23", "wn": "日", "red": 14589.0, "pct": 0.082674, "tot": 176465, "flag": ""}, {"ds": "2025-12-24", "wn": "一", "red": 13841.0, "pct": 0.078417, "tot": 176506, "flag": ""}, {"ds": "2025-12-25", "wn": "二", "red": 10571.0, "pct": 0.05989, "tot": 176507, "flag": ""}, {"ds": "2025-12-26", "wn": "三", "red": 12723.0, "pct": 0.072069, "tot": 176539, "flag": ""}, {"ds": "2025-12-27", "wn": "四", "red": 15185.0, "pct": 0.086015, "tot": 176540, "flag": ""}, {"ds": "2025-12-28", "wn": "五", "red": 30350.0, "pct": 0.171941, "tot": 176514, "flag": ""}, {"ds": "2025-12-29", "wn": "六", "red": 17092.0, "pct": 0.096803, "tot": 176564, "flag": ""}, {"ds": "2025-12-30", "wn": "日", "red": 14564.0, "pct": 0.082461, "tot": 176616, "flag": ""}, {"ds": "2025-12-31", "wn": "一", "red": 11306.0, "pct": 0.063994, "tot": 176672, "flag": ""}, {"ds": "2026-01-01", "wn": "二", "red": 10924.0, "pct": 0.061832, "tot": 176672, "flag": ""}, {"ds": "2026-01-02", "wn": "三", "red": 14745.0, "pct": 0.083439, "tot": 176716, "flag": ""}, {"ds": "2026-01-03", "wn": "四", "red": 15803.0, "pct": 0.089426, "tot": 176716, "flag": ""}, {"ds": "2026-01-04", "wn": "五", "red": 30357.0, "pct": 0.1718, "tot": 176700, "flag": ""}, {"ds": "2026-01-05", "wn": "六", "red": 16027.0, "pct": 0.09068, "tot": 176743, "flag": ""}, {"ds": "2026-01-06", "wn": "日", "red": 12321.0, "pct": 0.069704, "tot": 176761, "flag": ""}, {"ds": "2026-01-07", "wn": "二", "red": 12163.0, "pct": 0.068787, "tot": 176822, "flag": ""}, {"ds": "2026-01-07", "wn": "一", "red": 14102.0, "pct": 0.079767, "tot": 176790, "flag": ""}, {"ds": "2026-01-09", "wn": "三", "red": 13484.0, "pct": 0.076242, "tot": 176859, "flag": ""}, {"ds": "2026-01-10", "wn": "四", "red": 17370.0, "pct": 0.098212, "tot": 176862, "flag": ""}, {"ds": "2026-01-11", "wn": "五", "red": 31186.0, "pct": 0.176453, "tot": 176738, "flag": ""}, {"ds": "2026-01-12", "wn": "六", "red": 15644.0, "pct": 0.088399, "tot": 176971, "flag": ""}, {"ds": "2026-01-13", "wn": "日", "red": 14134.0, "pct": 0.079851, "tot": 177005, "flag": ""}, {"ds": "2026-01-14", "wn": "一", "red": 14620.0, "pct": 0.082579, "tot": 177042, "flag": ""}, {"ds": "2026-01-15", "wn": "二", "red": 12750.0, "pct": 0.072003, "tot": 177075, "flag": ""}, {"ds": "2026-01-16", "wn": "三", "red": 13029.0, "pct": 0.073563, "tot": 177114, "flag": ""}, {"ds": "2026-01-17", "wn": "四", "red": 16265.0, "pct": 0.091833, "tot": 177115, "flag": ""}, {"ds": "2026-01-18", "wn": "五", "red": 30365.0, "pct": 0.171466, "tot": 177090, "flag": ""}, {"ds": "2026-01-19", "wn": "六", "red": 14396.0, "pct": 0.081267, "tot": 177145, "flag": ""}, {"ds": "2026-01-20", "wn": "日", "red": 13023.0, "pct": 0.073498, "tot": 177188, "flag": ""}, {"ds": "2026-01-21", "wn": "一", "red": 13428.0, "pct": 0.07573, "tot": 177315, "flag": ""}, {"ds": "2026-01-22", "wn": "二", "red": 10562.0, "pct": 0.059554, "tot": 177353, "flag": ""}, {"ds": "2026-01-23", "wn": "三", "red": 14232.0, "pct": 0.080217, "tot": 177419, "flag": ""}, {"ds": "2026-01-24", "wn": "四", "red": 15867.0, "pct": 0.089432, "tot": 177419, "flag": ""}, {"ds": "2026-01-25", "wn": "五", "red": 28901.0, "pct": 0.162935, "tot": 177378, "flag": ""}, {"ds": "2026-01-26", "wn": "六", "red": 11398.0, "pct": 0.064239, "tot": 177430, "flag": ""}, {"ds": "2026-01-27", "wn": "日", "red": 8981.0, "pct": 0.050602, "tot": 177483, "flag": ""}, {"ds": "2026-01-28", "wn": "一", "red": 11646.0, "pct": 0.065602, "tot": 177524, "flag": ""}, {"ds": "2026-01-29", "wn": "二", "red": 11585.0, "pct": 0.065247, "tot": 177555, "flag": ""}, {"ds": "2026-01-30", "wn": "三", "red": 12098.0, "pct": 0.068114, "tot": 177614, "flag": ""}, {"ds": "2026-01-31", "wn": "四", "red": 14119.0, "pct": 0.079493, "tot": 177614, "flag": ""}, {"ds": "2026-02-01", "wn": "五", "red": 26121.0, "pct": 0.147266, "tot": 177373, "flag": ""}, {"ds": "2026-02-02", "wn": "六", "red": 12197.0, "pct": 0.068653, "tot": 177661, "flag": ""}, {"ds": "2026-02-03", "wn": "日", "red": 11697.0, "pct": 0.065781, "tot": 177816, "flag": ""}, {"ds": "2026-02-04", "wn": "一", "red": 12163.0, "pct": 0.068363, "tot": 177919, "flag": ""}, {"ds": "2026-02-05", "wn": "二", "red": 11575.0, "pct": 0.065015, "tot": 178036, "flag": ""}, {"ds": "2026-02-06", "wn": "三", "red": 11588.0, "pct": 0.065031, "tot": 178192, "flag": ""}, {"ds": "2026-02-07", "wn": "四", "red": 14468.0, "pct": 0.081192, "tot": 178195, "flag": ""}, {"ds": "2026-02-07", "wn": "五", "red": 25070.0, "pct": 0.140724, "tot": 178150, "flag": ""}, {"ds": "2026-02-09", "wn": "六", "red": 13007.0, "pct": 0.072962, "tot": 178272, "flag": ""}, {"ds": "2026-02-10", "wn": "日", "red": 12740.0, "pct": 0.071426, "tot": 178366, "flag": ""}, {"ds": "2026-02-11", "wn": "一", "red": 11782.0, "pct": 0.066032, "tot": 178428, "flag": ""}, {"ds": "2026-02-12", "wn": "二", "red": 11253.0, "pct": 0.063134, "tot": 178241, "flag": ""}, {"ds": "2026-02-13", "wn": "三", "red": 11332.0, "pct": 0.063325, "tot": 178950, "flag": ""}, {"ds": "2026-02-14", "wn": "四", "red": 13749.0, "pct": 0.076832, "tot": 178950, "flag": ""}, {"ds": "2026-02-15", "wn": "五", "red": 17891.0, "pct": 0.099978, "tot": 178950, "flag": ""}, {"ds": "2026-02-16", "wn": "六", "red": 6174.0, "pct": 0.034501, "tot": 178950, "flag": ""}, {"ds": "2026-02-17", "wn": "日", "red": 5362.0, "pct": 0.029964, "tot": 178950, "flag": ""}, {"ds": "2026-02-18", "wn": "一", "red": 5484.0, "pct": 0.030645, "tot": 178950, "flag": ""}, {"ds": "2026-02-19", "wn": "二", "red": 6953.0, "pct": 0.038854, "tot": 178950, "flag": ""}, {"ds": "2026-02-20", "wn": "三", "red": 9965.0, "pct": 0.055686, "tot": 178950, "flag": ""}, {"ds": "2026-02-21", "wn": "四", "red": 16513.0, "pct": 0.092277, "tot": 178950, "flag": ""}, {"ds": "2026-02-22", "wn": "五", "red": 34929.0, "pct": 0.195263, "tot": 178882, "flag": ""}, {"ds": "2026-02-23", "wn": "六", "red": 15816.0, "pct": 0.088322, "tot": 179072, "flag": ""}, {"ds": "2026-02-24", "wn": "日", "red": 13896.0, "pct": 0.077525, "tot": 179245, "flag": ""}, {"ds": "2026-02-25", "wn": "二", "red": 14240.0, "pct": 0.079359, "tot": 179438, "flag": ""}, {"ds": "2026-02-26", "wn": "三", "red": 14135.0, "pct": 0.078688, "tot": 179634, "flag": ""}, {"ds": "2026-02-27", "wn": "四", "red": 13510.0, "pct": 0.075206, "tot": 179641, "flag": ""}, {"ds": "2026-02-28", "wn": "五", "red": 14853.0, "pct": 0.082682, "tot": 179641, "flag": ""}, {"ds": "2026-03-01", "wn": "六", "red": 28000.0, "pct": 0.155853, "tot": 179656, "flag": ""}, {"ds": "2026-03-02", "wn": "日", "red": 17822.0, "pct": 0.099352, "tot": 179383, "flag": ""}, {"ds": "2026-03-03", "wn": "一", "red": 12576.0, "pct": 0.069862, "tot": 180013, "flag": ""}, {"ds": "2026-03-04", "wn": "二", "red": 12974.0, "pct": 0.07202, "tot": 180145, "flag": ""}, {"ds": "2026-03-05", "wn": "三", "red": 12489.0, "pct": 0.069297, "tot": 180223, "flag": ""}, {"ds": "2026-03-06", "wn": "四", "red": 12155.0, "pct": 0.067283, "tot": 180654, "flag": ""}, {"ds": "2026-03-07", "wn": "五", "red": 17029.0, "pct": 0.094263, "tot": 180654, "flag": ""}, {"ds": "2026-03-08", "wn": "六", "red": 32562.0, "pct": 0.180411, "tot": 180488, "flag": ""}, {"ds": "2026-03-09", "wn": "日", "red": 11136.498, "pct": 0.06167, "tot": 180581, "flag": "小數異常"}, {"ds": "2026-03-10", "wn": "一", "red": 13885.0, "pct": 0.07686, "tot": 180652, "flag": ""}, {"ds": "2026-03-11", "wn": "二", "red": 15938.0, "pct": 0.088168, "tot": 180768, "flag": ""}, {"ds": "2026-03-12", "wn": "三", "red": 13225.0, "pct": 0.07313, "tot": 180842, "flag": ""}, {"ds": "2026-03-13", "wn": "四", "red": 13249.0, "pct": 0.073263, "tot": 180842, "flag": ""}, {"ds": "2026-03-14", "wn": "五", "red": 17023.0, "pct": 0.094132, "tot": 180842, "flag": ""}, {"ds": "2026-03-15", "wn": "六", "red": 31603.0, "pct": 0.174905, "tot": 180687, "flag": ""}, {"ds": "2026-03-16", "wn": "日", "red": 18057.0, "pct": 0.099835, "tot": 180869, "flag": ""}, {"ds": "2026-03-17", "wn": "一", "red": 15287.0, "pct": 0.084511, "tot": 180887, "flag": ""}, {"ds": "2026-03-18", "wn": "二", "red": 15589.0, "pct": 0.086147, "tot": 180959, "flag": ""}, {"ds": "2026-03-19", "wn": "三", "red": 12685.0, "pct": 0.070055, "tot": 181071, "flag": ""}, {"ds": "2026-03-20", "wn": "四", "red": 13070.0, "pct": 0.072134, "tot": 181190, "flag": ""}, {"ds": "2026-03-21", "wn": "五", "red": 17081.0, "pct": 0.094271, "tot": 181190, "flag": ""}, {"ds": "2026-03-22", "wn": "六", "red": 31198.0, "pct": 0.172211, "tot": 181162, "flag": ""}, {"ds": "2026-03-23", "wn": "日", "red": 18107.0, "pct": 0.099911, "tot": 181232, "flag": ""}, {"ds": "2026-03-24", "wn": "一", "red": 15524.0, "pct": 0.08563, "tot": 181292, "flag": ""}, {"ds": "2026-03-25", "wn": "二", "red": 15195.0, "pct": 0.08379, "tot": 181346, "flag": ""}, {"ds": "2026-03-26", "wn": "三", "red": 12444.0, "pct": 0.068603, "tot": 181391, "flag": ""}, {"ds": "2026-03-27", "wn": "四", "red": 13016.0, "pct": 0.07174, "tot": 181433, "flag": ""}, {"ds": "2026-03-28", "wn": "五", "red": 17646.0, "pct": 0.097259, "tot": 181433, "flag": ""}, {"ds": "2026-03-29", "wn": "六", "red": 31843.0, "pct": 0.175562, "tot": 181378, "flag": ""}, {"ds": "2026-03-30", "wn": "日", "red": 18679.0, "pct": 0.102931, "tot": 181471, "flag": ""}, {"ds": "2026-03-31", "wn": "一", "red": 16232.0, "pct": 0.089421, "tot": 181524, "flag": ""}, {"ds": "2026-04-01", "wn": "二", "red": 16350.0, "pct": 0.090033, "tot": 181601, "flag": ""}, {"ds": "2026-04-02", "wn": "三", "red": 15674.0, "pct": 0.086274, "tot": 181676, "flag": ""}, {"ds": "2026-04-03", "wn": "四", "red": 13285.0, "pct": 0.073125, "tot": 181676, "flag": ""}, {"ds": "2026-04-04", "wn": "五", "red": 12104.0, "pct": 0.066623, "tot": 181680, "flag": ""}, {"ds": "2026-04-05", "wn": "六", "red": 23614.0, "pct": 0.12999, "tot": 181660, "flag": ""}, {"ds": "2026-04-06", "wn": "日", "red": 12840.0, "pct": 0.070681, "tot": 181660, "flag": ""}, {"ds": "2026-04-07", "wn": "一", "red": 15975.0, "pct": 0.087899, "tot": 181743, "flag": ""}, {"ds": "2026-04-08", "wn": "二", "red": 17211.0, "pct": 0.094677, "tot": 181787, "flag": ""}, {"ds": "2026-04-09", "wn": "三", "red": 15501.0, "pct": 0.085245, "tot": 181841, "flag": ""}, {"ds": "2026-04-10", "wn": "四", "red": 14660.0, "pct": 0.080601, "tot": 181884, "flag": ""}, {"ds": "2026-04-11", "wn": "五", "red": 17612.0, "pct": 0.096831, "tot": 181884, "flag": ""}, {"ds": "2026-04-12", "wn": "六", "red": 30179.0, "pct": 0.165941, "tot": 181866, "flag": ""}, {"ds": "2026-04-13", "wn": "日", "red": 18152.0, "pct": 0.099774, "tot": 181931, "flag": ""}, {"ds": "2026-04-14", "wn": "一", "red": 14770.0, "pct": 0.08107, "tot": 182189, "flag": ""}, {"ds": "2026-04-15", "wn": "二", "red": 13092.0, "pct": 0.071842, "tot": 182233, "flag": ""}, {"ds": "2026-04-16", "wn": "三", "red": 12955.0, "pct": 0.071073, "tot": 182278, "flag": ""}, {"ds": "2026-04-17", "wn": "四", "red": 14840.0, "pct": 0.081388, "tot": 182337, "flag": ""}, {"ds": "2026-04-18", "wn": "五", "red": 18008.0, "pct": 0.098762, "tot": 182338, "flag": ""}, {"ds": "2026-04-19", "wn": "六", "red": 30499.0, "pct": 0.167284, "tot": 182319, "flag": ""}, {"ds": "2026-04-20", "wn": "日", "red": 18702.0, "pct": 0.102559, "tot": 182354, "flag": ""}, {"ds": "2026-04-21", "wn": "一", "red": 16160.0, "pct": 0.088597, "tot": 182399, "flag": ""}, {"ds": "2026-04-22", "wn": "二", "red": 16282.0, "pct": 0.089246, "tot": 182439, "flag": ""}, {"ds": "2026-04-23", "wn": "三", "red": 10153.0, "pct": 0.055635, "tot": 182494, "flag": ""}, {"ds": "2026-04-24", "wn": "四", "red": 11530.0, "pct": 0.063168, "tot": 182530, "flag": ""}, {"ds": "2026-04-25", "wn": "五", "red": 18292.0, "pct": 0.100214, "tot": 182530, "flag": ""}, {"ds": "2026-04-26", "wn": "六", "red": 35370.0, "pct": 0.193564, "tot": 182730, "flag": ""}, {"ds": "2026-04-27", "wn": "日", "red": 19010.0, "pct": 0.104134, "tot": 182553, "flag": ""}, {"ds": "2026-04-28", "wn": "一", "red": 15834.0, "pct": 0.086719, "tot": 182589, "flag": ""}, {"ds": "2026-04-29", "wn": "二", "red": 14548.0, "pct": 0.079666, "tot": 182613, "flag": ""}, {"ds": "2026-04-30", "wn": "三", "red": 12853.0, "pct": 0.070378, "tot": 182629, "flag": ""}, {"ds": "2026-05-01", "wn": "四", "red": 14043.0, "pct": 0.076894, "tot": 182629, "flag": ""}, {"ds": "2026-05-02", "wn": "五", "red": 15126.0, "pct": 0.082824, "tot": 182629, "flag": ""}, {"ds": "2026-05-03", "wn": "六", "red": 30031.0, "pct": 0.16445, "tot": 182615, "flag": ""}, {"ds": "2026-05-04", "wn": "日", "red": 14659.0, "pct": 0.080266, "tot": 182631, "flag": ""}, {"ds": "2026-05-05", "wn": "一", "red": 11489.0, "pct": 0.062905, "tot": 182641, "flag": ""}, {"ds": "2026-05-06", "wn": "二", "red": 18690.0, "pct": 0.102308, "tot": 182683, "flag": ""}, {"ds": "2026-05-07", "wn": "三", "red": 14105.0, "pct": 0.077163, "tot": 182795, "flag": ""}, {"ds": "2026-05-08", "wn": "四", "red": 13340.0, "pct": 0.07296, "tot": 182840, "flag": ""}, {"ds": "2026-05-09", "wn": "五", "red": 16457.0, "pct": 0.090008, "tot": 182840, "flag": ""}, {"ds": "2026-05-10", "wn": "六", "red": 32703.0, "pct": 0.178879, "tot": 182822, "flag": ""}, {"ds": "2026-05-11", "wn": "日", "red": 17846.0, "pct": 0.097586, "tot": 182874, "flag": ""}, {"ds": "2026-05-12", "wn": "一", "red": 15960.0, "pct": 0.087255, "tot": 182913, "flag": ""}, {"ds": "2026-05-13", "wn": "二", "red": 11120.0, "pct": 0.060781, "tot": 182951, "flag": ""}, {"ds": "2026-05-14", "wn": "三", "red": 14279.0, "pct": 0.078031, "tot": 182992, "flag": ""}, {"ds": "2026-05-15", "wn": "四", "red": 14230.0, "pct": 0.077746, "tot": 183031, "flag": ""}, {"ds": "2026-05-16", "wn": "五", "red": 17593.0, "pct": 0.09612, "tot": 183031, "flag": ""}, {"ds": "2026-05-17", "wn": "六", "red": 31487.0, "pct": 0.172045, "tot": 183016, "flag": ""}, {"ds": "2026-05-18", "wn": "日", "red": 18471.0, "pct": 0.1009, "tot": 183063, "flag": ""}, {"ds": "2026-05-19", "wn": "一", "red": 15441.0, "pct": 0.084267, "tot": 183238, "flag": ""}, {"ds": "2026-05-20", "wn": "二", "red": 15125.0, "pct": 0.082529, "tot": 183268, "flag": ""}, {"ds": "2026-05-21", "wn": "三", "red": 12753.0, "pct": 0.069568, "tot": 183318, "flag": ""}, {"ds": "2026-05-22", "wn": "四", "red": 13420.0, "pct": 0.07319, "tot": 183359, "flag": ""}, {"ds": "2026-05-23", "wn": "五", "red": 16958.0, "pct": 0.092485, "tot": 183359, "flag": ""}, {"ds": "2026-05-24", "wn": "六", "red": 31650.0, "pct": 0.172627, "tot": 183343, "flag": ""}, {"ds": "2026-05-25", "wn": "日", "red": 17846.0, "pct": 0.097292, "tot": 183428, "flag": ""}, {"ds": "2026-05-26", "wn": "一", "red": 16105.0, "pct": 0.087765, "tot": 183501, "flag": ""}, {"ds": "2026-05-27", "wn": "二", "red": 15879.0, "pct": 0.0865, "tot": 183573, "flag": ""}, {"ds": "2026-05-28", "wn": "三", "red": 13782.0, "pct": 0.075054, "tot": 183627, "flag": ""}, {"ds": "2026-05-29", "wn": "四", "red": 13698.0, "pct": 0.074568, "tot": 183699, "flag": ""}, {"ds": "2026-05-30", "wn": "五", "red": 17924.0, "pct": 0.097573, "tot": 183699, "flag": ""}, {"ds": "2026-05-31", "wn": "六", "red": 31677.0, "pct": 0.17246, "tot": 183677, "flag": ""}, {"ds": "2026-06-01", "wn": "日", "red": 11740.0, "pct": 0.063893, "tot": 183745, "flag": ""}, {"ds": "2026-06-02", "wn": "一", "red": 13925.0, "pct": 0.075755, "tot": 183817, "flag": ""}, {"ds": "2026-06-03", "wn": "二", "red": 14594.0, "pct": 0.07937, "tot": 183874, "flag": ""}, {"ds": "2026-06-04", "wn": "三", "red": 11842.0, "pct": 0.064383, "tot": 183930, "flag": ""}];
+   const tabFn=function(rows,t){
+      if(t==='top')return rows.slice().sort((a,b)=>b.red-a.red).slice(0,30);
+      if(t==='bottom')return rows.slice().sort((a,b)=>a.red-b.red).slice(0,30);
+      if(t==='abn')return rows.filter(r=>(r.red%1!==0));
+      return rows;};
+   makeTable({id:'t_abn',cols:cols,data:data,csv:'anomaly_daily.csv',defaultSort:3,defaultDir:'desc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ <section class="card p-4 mt-6">
+ <h3 class="font-semibold text-slate-300 mb-2 text-sm">方法說明</h3>
+ <p class="text-xs leading-relaxed text-slate-400">極值計算前已以 dropna 排除日期欄缺值之佔位列（41 列），故缺值列不會被誤判為最大/最小。峰值 2025-09-24（開學首週週三 43,696 人、25.2%）與谷值 2026-02-17（農曆年節 5,362 人、3.0%）相差約 8 倍。資料品質檢出：2026-03-09 之「本市就讀幼兒」領券值為 4.498（非整數），使該日總計含小數，研判為登打誤差；日期序列另缺 2026-01-08、02-08 兩日。試算表末端含僅填年份之空白佔位列，均已排除統計。</p></section>
+</main>
+
+<footer class="mt-8 px-5 py-6 border-t border-[#243049] text-center text-xs text-slate-500 bg-[#0d1424]">
+ <p>資料來源檔：<span class="text-slate-300">online-source.xlsx</span>　·　資料更新時間：2026-06-05 11:08　·　生成日：2026-06-05</p>
+ <p class="mt-1 text-amber-400">⚠️ 僅供內部稽核參考</p>
+</footer></body></html>
+<script>
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#243049';Chart.defaults.font.family='PingFang TC,Microsoft JhengHei,Noto Sans TC,sans-serif';
+
+new Chart(c_dist,{type:'bar',data:{labels:["5k", "8k", "11k", "14k", "18k", "21k", "24k", "27k", "30k", "34k", "37k", "40k"],datasets:[{label:'日數',data:[4, 24, 105, 88, 12, 2, 6, 20, 9, 5, 1, 1],backgroundColor:'#38bdf8'}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'領券人次區間'}},y:{title:{display:true,text:'天數'}}}}});
+new Chart(c_tb,{type:'bar',data:{labels:["2025-09-24", "2025-09-28", "2025-09-25", "2025-09-26", "2025-09-27", "2026-04-26", "2026-02-22", "2026-05-10", "2026-03-08", "2026-03-29", "2026-02-17", "2026-02-18", "2026-02-16", "2026-02-19", "2026-01-27", "2025-09-01", "2025-09-02", "2025-09-29", "2026-02-20", "2026-04-23"],datasets:[{label:'領券人次',data:[43696, 37701, 36539, 36201, 35516, 35370, 34929, 32703, 32562, 31843, 5362, 5484, 6174, 6953, 8981, 9671, 9901, 9914, 9965, 10153],backgroundColor:["#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#34d399", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171", "#f87171"]}]},options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>v.toLocaleString()}}}}});
+
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+
+</script>

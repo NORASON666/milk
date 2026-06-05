@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>補助對象規劃與卡證制度對照 · 臺北市數位券稽核</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ html,body{background:#0b1020;color:#e5e9f0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",-apple-system,"Segoe UI",sans-serif}
+ .card{background:#151c2e;border:1px solid #243049;border-radius:14px}
+ .tile{background:#141b2c;border:1px solid #283450;border-radius:12px}
+ ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#33415e;border-radius:8px}::-webkit-scrollbar-track{background:#0f1626}
+ table.dt th{position:sticky;top:0;background:#1b2438;cursor:pointer;user-select:none;z-index:1}
+ table.dt th:hover{background:#243152}
+ table.dt tbody tr:nth-child(even){background:#121a2b}
+ table.dt tbody tr:hover{background:#1d2740}
+ .tab.active{background:#2563eb;color:#fff}
+ .badge{background:#1e293b;border:1px solid #334155}
+</style></head>
+<body class="min-h-screen">
+<script>
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+</script>
+
+
+<header class="px-5 pt-6 pb-4 border-b border-[#243049] bg-[#0d1424]">
+ <div class="max-w-7xl mx-auto">
+  <div class="flex flex-wrap items-center gap-3 justify-between">
+   <div>
+    <a href="index.html" class="text-sky-400 hover:text-sky-300 text-sm">← 回首頁</a>
+    <h1 class="text-2xl md:text-3xl font-bold mt-1">補助對象規劃與卡證制度對照</h1>
+    <p class="text-slate-400 mt-1 text-sm">教育階段 × 學齡 × 就讀性質 × 領取卡證 × 對應系統 的制度結構，並對照日次統計實測類別。</p>
+   </div>
+   <div class="text-right text-xs space-y-1">
+    <div class="inline-block badge rounded-lg px-3 py-1 text-amber-300 font-semibold">🗓 資料更新時間：2026-06-05 11:08</div>
+    <div class="text-slate-400">資料筆數：<span class="text-slate-200 font-semibold">7</span> 筆（2025-09-01 ~ 2026-06-04）</div>
+    <div class="text-slate-500">資料來源：online-source.xlsx</div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 pb-4">
+ <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-5"><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">教育階段數</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">3 階段</div><div class="text-[11px] text-slate-500 mt-0.5">國中、國小、幼兒</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">卡證種類</div>
+      <div class="text-xl md:text-2xl font-bold text-sky-300 mt-1 tabular-nums">6 種</div><div class="text-[11px] text-slate-500 mt-0.5">可領取之卡證</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">對應系統數</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">2 系統</div><div class="text-[11px] text-slate-500 mt-0.5">社會局系統、資教科系統</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">規劃列數</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">7 列</div><div class="text-[11px] text-slate-500 mt-0.5">對象規劃表</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">國中（13-15歲）</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">2 類卡證</div><div class="text-[11px] text-slate-500 mt-0.5">數位學生證/數位卡證</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">國小（6-12歲）</div>
+      <div class="text-xl md:text-2xl font-bold text-emerald-300 mt-1 tabular-nums">3 類卡證</div><div class="text-[11px] text-slate-500 mt-0.5">學生證/兒童優惠卡/愛心卡</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">幼兒（2-5歲）</div>
+      <div class="text-xl md:text-2xl font-bold text-amber-300 mt-1 tabular-nums">1 類卡證</div><div class="text-[11px] text-slate-500 mt-0.5">幼兒數位卡證</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">資教科系統覆蓋</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">5 列</div><div class="text-[11px] text-slate-500 mt-0.5">本中心主責</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">社會局系統覆蓋</div>
+      <div class="text-xl md:text-2xl font-bold text-pink-300 mt-1 tabular-nums">2 列</div><div class="text-[11px] text-slate-500 mt-0.5">兒童優惠/愛心卡</div></div><div class="tile px-4 py-3">
+      <div class="text-xs text-slate-400">日次統計實測類別</div>
+      <div class="text-xl md:text-2xl font-bold text-slate-100 mt-1 tabular-nums">4 類</div><div class="text-[11px] text-slate-500 mt-0.5">與規劃表對應</div></div></section>
+ <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各對應系統覆蓋規劃列數</h3>
+      <div style="height:280px"><canvas id="c_sys"></canvas></div></div>
+   <div class="card p-4">
+      <h3 class="font-semibold text-slate-200 text-sm mb-1">各教育階段規劃列數</h3>
+      <div style="height:280px"><canvas id="c_stage"></canvas></div></div>
+ </section>
+ <div class="card p-4 mt-4 border-amber-700/40">
+      <h3 class="text-amber-300 font-semibold text-sm mb-2">⚠️ 規劃表 vs 日次統計 落差提醒</h3>
+      <ul class="text-xs text-slate-300 space-y-1 list-disc pl-5">
+       <li>規劃表涵蓋 <b>國中（13-15歲）</b>，但「日次統計」每日領券資料僅含 <b>國小生、兒童卡及愛心卡、本市就讀幼兒、非本市幼兒</b> 四類別，<b>未見國中欄位</b>。</li>
+       <li>規劃表中 <b>兒童優惠卡、愛心卡</b> 對應「社會局系統」，於日次統計合併為「兒童卡及愛心卡」單一欄位。</li>
+       <li>「就讀本市學校」對應數位學生證／數位卡證（資教科系統）；「設籍本市及就讀外縣市學校」幼兒同樣使用幼兒數位卡證。</li>
+      </ul></div>
+ 
+<section class="card p-4 mt-6" id="t_plan">
+ <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+   <h3 class="font-semibold text-slate-200">補助對象規劃對照表（7 筆）　<span class="text-xs text-slate-500">（顯示 <span class="tcount">0</span> 筆）</span></h3>
+   <div class="flex flex-wrap gap-2 items-center">
+     
+     <input class="tsearch badge rounded-md px-2 py-1 text-xs text-slate-200 placeholder-slate-500" placeholder="搜尋…">
+     <button class="tcsv badge rounded-md px-3 py-1 text-xs text-sky-300 hover:text-sky-200">⬇ CSV</button>
+   </div>
+ </div>
+ 
+ <div class="overflow-auto rounded-lg border border-[#243049]" style="max-height:420px">
+   <table class="dt w-full text-sm"><thead><tr></tr></thead><tbody></tbody></table>
+ </div>
+ <script>
+ (function(){
+   const cols=[{"key": "階段", "label": "教育階段", "num": false, "cls": "font-semibold text-sky-300"}, {"key": "學齡", "label": "學齡", "num": false}, {"key": "性質", "label": "就讀性質", "num": false}, {"key": "卡證", "label": "領取卡證", "num": false, "cls": "text-emerald-300"}, {"key": "系統", "label": "對應系統", "num": false, "cls": "text-amber-300"}];
+   const data=[{"階段": "國中", "學齡": "13-15歲", "性質": "就讀本市學校", "卡證": "國中數位學生證", "系統": "資教科系統"}, {"階段": "國中", "學齡": "13-15歲", "性質": "設籍本市及就讀外縣市學校", "卡證": "國中數位卡證", "系統": "資教科系統"}, {"階段": "國小", "學齡": "6-12歲", "性質": "就讀本市學校", "卡證": "國小數位學生證", "系統": "資教科系統"}, {"階段": "國小", "學齡": "6-12歲", "性質": "設籍本市及就讀外縣市學校", "卡證": "兒童優惠卡", "系統": "社會局系統"}, {"階段": "國小", "學齡": "6-12歲", "性質": "設籍本市及就讀外縣市學校", "卡證": "愛心卡", "系統": "社會局系統"}, {"階段": "幼兒", "學齡": "2-5歲", "性質": "就讀本市學校", "卡證": "幼兒數位卡證", "系統": "資教科系統"}, {"階段": "幼兒", "學齡": "2-5歲", "性質": "設籍本市及就讀外縣市學校", "卡證": "幼兒數位卡證", "系統": "資教科系統"}];
+   const tabFn=null;
+   makeTable({id:'t_plan',cols:cols,data:data,csv:'policy_mapping.csv',defaultSort:0,defaultDir:'asc',tabFn:tabFn});
+ })();
+ </script>
+</section>
+ <section class="card p-4 mt-6">
+ <h3 class="font-semibold text-slate-300 mb-2 text-sm">方法說明</h3>
+ <p class="text-xs leading-relaxed text-slate-400">本頁取自 online-source.xlsx「補助對象規劃」工作表（原 7 列，含合併儲存格已向下填補階段／學齡）。內容為政策面制度對照：每一就讀性質對應之卡證與承辦系統。國中、國小、幼兒三階段共用「資教科系統」為主，僅兒童優惠卡與愛心卡走「社會局系統」。本表為制度規劃，與「日次統計」之每日領券四類別並非一一對應（國中未納入日次統計），稽核時需留意統計口徑差異。</p></section>
+</main>
+
+<footer class="mt-8 px-5 py-6 border-t border-[#243049] text-center text-xs text-slate-500 bg-[#0d1424]">
+ <p>資料來源檔：<span class="text-slate-300">online-source.xlsx</span>　·　資料更新時間：2026-06-05 11:08　·　生成日：2026-06-05</p>
+ <p class="mt-1 text-amber-400">⚠️ 僅供內部稽核參考</p>
+</footer></body></html>
+<script>
+Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#243049';Chart.defaults.font.family='PingFang TC,Microsoft JhengHei,Noto Sans TC,sans-serif';
+
+new Chart(c_sys,{type:'bar',data:{labels:["\u8cc7\u6559\u79d1\u7cfb\u7d71", "\u793e\u6703\u5c40\u7cfb\u7d71"],datasets:[{data:[5, 2],backgroundColor:['#38bdf8','#f472b6']}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+new Chart(c_stage,{type:'bar',data:{labels:["\u570b\u4e2d", "\u570b\u5c0f", "\u5e7c\u5152"],datasets:[{data:[2, 3, 2],backgroundColor:['#34d399','#fbbf24','#a78bfa']}]},options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+
+function fmtNum(n){if(n==null||n==='—'||Number.isNaN(n))return'—';return Number(n).toLocaleString('en-US');}
+function fmtPct(x){if(x==null||x==='—')return'—';return (x*100).toFixed(2)+'%';}
+function makeTable(cfg){
+  const root=document.getElementById(cfg.id);
+  const cols=cfg.cols; let data=cfg.data.slice(); let cur=cfg.data.slice();
+  let sortIdx=cfg.defaultSort??0, sortDir=cfg.defaultDir??'desc';
+  const search=root.querySelector('.tsearch'); const tabsEl=root.querySelector('.ttabs');
+  const thead=root.querySelector('thead tr'); const tbody=root.querySelector('tbody');
+  let activeTab='all';
+  cols.forEach((c,ci)=>{const th=document.createElement('th');th.className='px-3 py-2 text-left text-xs font-semibold text-slate-300 whitespace-nowrap';th.textContent=c.label;th.onclick=()=>{if(sortIdx===ci){sortDir=sortDir==='asc'?'desc':'asc';}else{sortIdx=ci;sortDir='desc';}render();};thead.appendChild(th);});
+  function applyTab(rows){
+    if(!cfg.tabFn||activeTab==='all')return rows;
+    return cfg.tabFn(rows,activeTab);
+  }
+  function render(){
+    let rows=data.slice();
+    const q=(search?.value||'').trim().toLowerCase();
+    if(q)rows=rows.filter(r=>cols.some(c=>String(r[c.key]??'').toLowerCase().includes(q)));
+    rows=applyTab(rows);
+    const key=cols[sortIdx].key; const num=cols[sortIdx].num;
+    rows.sort((a,b)=>{let x=a[key],y=b[key];
+      const xn=(x==null||x==='—'),yn=(y==null||y==='—');
+      if(xn&&yn)return 0; if(xn)return 1; if(yn)return -1;
+      if(num){x=Number(x);y=Number(y);}else{x=String(x);y=String(y);}
+      if(x<y)return sortDir==='asc'?-1:1; if(x>y)return sortDir==='asc'?1:-1; return 0;});
+    cur=rows;
+    tbody.innerHTML=rows.map(r=>'<tr>'+cols.map(c=>{
+      let v=r[c.key]; let disp;
+      if(v==null||v==='—')disp='<span class="text-slate-600">—</span>';
+      else if(c.fmt==='num')disp=fmtNum(v);
+      else if(c.fmt==='pct')disp=fmtPct(v);
+      else disp=v;
+      return '<td class="px-3 py-1.5 '+(c.num?'text-right tabular-nums ':'')+(c.cls||'')+'">'+disp+'</td>';
+    }).join('')+'</tr>').join('');
+    root.querySelector('.tcount').textContent=rows.length;
+    thead.querySelectorAll('th').forEach((th,i)=>{th.dataset.s=(i===sortIdx)?(sortDir==='asc'?'▲':'▼'):'';th.textContent=cols[i].label+(i===sortIdx?(sortDir==='asc'?' ▲':' ▼'):'');});
+  }
+  if(search)search.oninput=render;
+  if(tabsEl)tabsEl.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{activeTab=t.dataset.tab;tabsEl.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');render();});
+  root.querySelector('.tcsv').onclick=()=>{
+    const head=cols.map(c=>c.label).join(',');
+    const body=cur.map(r=>cols.map(c=>{let v=r[c.key];if(v==null||v==='—')return'';if(c.fmt==='pct')return(v*100).toFixed(4)+'%';return String(v).replace(/,/g,'');}).join(',')).join('\n');
+    const blob=new Blob(['\ufeff'+head+'\n'+body],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cfg.csv||'export.csv';a.click();
+  };
+  render();
+}
+
+</script>
